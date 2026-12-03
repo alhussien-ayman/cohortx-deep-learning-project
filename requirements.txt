@@ -1,0 +1,14 @@
+# Shared pipeline
+lxml>=4.9
+pysbd>=0.3.4
+numpy>=1.24
+pandas>=2.0
+openpyxl>=3.1
+scikit-learn>=1.3
+tqdm>=4.65
+# Dense retrieval (MedCPT) and the models of both architectures.
+# For a GPU, install torch first from https://pytorch.org/get-started/locally/
+torch>=2.1
+transformers>=4.40
+# Data download
+kaggle>=1.6

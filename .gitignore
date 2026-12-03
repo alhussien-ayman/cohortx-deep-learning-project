@@ -1,0 +1,30 @@
+# Data and generated files (download with scripts/download_data.py)
+data/*
+!data/folds.json
+
+# Model weights / caches
+models/
+*.pt
+*.bin
+*.safetensors
+*.npy
+*.npz
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Secrets
+kaggle.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
