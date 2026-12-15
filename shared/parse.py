@@ -37,6 +37,11 @@ _SKIP_TAGS = {
 }
 # Paragraph-like containers inside a section.
 _BLOCK_TAGS = {"p", "list", "boxed-text", "disp-quote", "statement", "def-list"}
+# These elements delimit independent text when searching across the XML tree.
+_TEXT_BLOCKS = _BLOCK_TAGS | {
+    "sec", "title", "article-title", "abstract", "list-item", "kwd", "subject",
+    "article-id",
+}
 
 # Body sections that never hold cohort information.
 _DROP_HEADINGS = re.compile(
@@ -77,7 +82,7 @@ def _local(el) -> str:
     return etree.QName(tag).localname if isinstance(tag, str) else ""
 
 
-def _iter_text(el, skip_lists: bool = False) -> Iterator[str]:
+def _iter_text(el, skip_lists: bool = False, block_separator: str = "") -> Iterator[str]:
     """Yield the text of `el`, skipping unwanted elements but keeping their tails."""
     name = _local(el)
     if not name:                                   # comments, processing instructions
@@ -86,12 +91,17 @@ def _iter_text(el, skip_lists: bool = False) -> Iterator[str]:
         return
     if skip_lists and name in ("list", "sec"):
         return
+    separate = bool(block_separator) and name in _TEXT_BLOCKS
+    if separate:
+        yield block_separator
     if el.text:
         yield el.text
     for child in el:
-        yield from _iter_text(child, skip_lists)
+        yield from _iter_text(child, skip_lists, block_separator)
         if child.tail:
             yield child.tail
+    if separate:
+        yield block_separator
 
 
 def clean_text(text: str) -> str:
@@ -231,5 +241,8 @@ def parse_nxml(path: str | Path, pmcid: Optional[str] = None) -> Article:
             article.body.append(Section("Body", ["Body"], "other", loose))
         _walk_sections(body, [], "", article.body)
 
-    article.nct_ids = sorted({m.replace(" ", "") for m in _NCT_RE.findall(_text(root))})
+    # A block break ends a match even when one block ends in "NCT" and the
+    # next starts with digits. Inline formatting still joins normally.
+    search_text = clean_text("".join(_iter_text(root, block_separator="\0")))
+    article.nct_ids = sorted({m.replace(" ", "") for m in _NCT_RE.findall(search_text)})
     return article

@@ -67,7 +67,7 @@ def main() -> None:
     write_jsonl(SENTENCES_PATH, sentences)
     write_jsonl(PASSAGES_PATH, passages)
     print(f"{len(articles)} articles, {len(sentences)} sentences, {len(passages)} passages")
-
+    # TODO: Possible data leakage: passages from train and test share statistics. Should we compute BM25 stats only on train passages?
     BM25.fit(p["text"] for p in passages).save()
     print("BM25 statistics saved")
 

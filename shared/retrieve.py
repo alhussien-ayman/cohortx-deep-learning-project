@@ -72,7 +72,7 @@ FIELD_QUERIES: dict[str, list[str]] = {
         "study design",
     ],
 }
-
+# TODO: Remove words like "than", "at"
 _STOPWORDS = set("""
 a an and are as at be been but by for from had has have he her his i if in into is it its
 of on or our she so such than that the their them then there these they this those to was
@@ -89,7 +89,7 @@ def tokenize(text: str) -> list[str]:
             continue
         if len(tok) > 4 and tok.endswith("ies"):
             tok = tok[:-3] + "y"
-        elif len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"):
+        elif len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"): # TODO: "s" is a valid sufix in biomedical terms like: diabetes
             tok = tok[:-1]
         tokens.append(tok)
     return tokens
@@ -178,7 +178,7 @@ class MedCPT:
         cache = EMBED_CACHE_DIR / f"{passages[0].pmcid}.npy"
         if use_cache and cache.exists():
             emb = np.load(cache)
-            if len(emb) == len(passages):
+            if len(emb) == len(passages): # BUG: stall cache
                 return emb
         emb = self.encode_passages(passages).astype(np.float32)
         if use_cache:
