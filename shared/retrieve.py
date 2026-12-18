@@ -4,8 +4,7 @@ Hybrid retrieval, the same recipe as TrialGPT (Jin et al., Nature Communications
 2024), which combines a lexical and a semantic retriever:
 
   * BM25 (Robertson & Zaragoza, 2009) - exact words: "exclusion criteria",
-    "aged", "were excluded". IDF is learned on the passages of ALL articles,
-    so rare and informative words get a high weight.
+    "aged", "were excluded". IDF is learned on training passages only.
   * MedCPT (Jin et al., Bioinformatics 2023) - meaning: a query encoder and an
     article encoder trained on 255M PubMed search-log pairs. Passages are
     encoded as [heading, text], the same [title, abstract] format MedCPT
@@ -24,6 +23,7 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -41,6 +41,7 @@ EMBED_CACHE_DIR = DATA_DIR / "cache" / "medcpt"
 
 QUERY_ENCODER = "ncbi/MedCPT-Query-Encoder"
 ARTICLE_ENCODER = "ncbi/MedCPT-Article-Encoder"
+ARTICLE_MAX_TOKENS = 512
 RRF_K = 60
 
 # Short, search-style queries per field (MedCPT was trained on PubMed searches).
@@ -98,6 +99,13 @@ def tokenize(text: str) -> list[str]:
 # --------------------------------------------------------------------------- #
 # BM25 with corpus-level statistics
 # --------------------------------------------------------------------------- #
+def bm25_stats_path(validation_fold: Optional[int] = None) -> Path:
+    """Use full training statistics for inference or exclude one validation fold."""
+    if validation_fold is None:
+        return BM25_STATS_PATH
+    return BM25_STATS_PATH.with_name(f"bm25_stats_fold_{validation_fold}.json")
+
+
 class BM25:
     def __init__(self, df: dict[str, int], n_docs: int, avgdl: float,
                  k1: float = 1.2, b: float = 0.75):
@@ -161,29 +169,44 @@ class MedCPT:
                              max_length=64, return_tensors="pt").to(self.device)
             return self.q_model(**enc).last_hidden_state[:, 0, :].cpu().numpy()
 
+    @staticmethod
+    def passage_pair(passage: Passage) -> list[str]:
+        """Exact heading and text supplied to the article encoder."""
+        return [" / ".join(passage.heading_path) or passage.heading, passage.text]
+
     def encode_passages(self, passages: list[Passage]) -> np.ndarray:
-        pairs = [[" / ".join(p.heading_path) or p.heading, p.text] for p in passages]
+        pairs = [self.passage_pair(p) for p in passages]
         chunks = []
         with self.torch.no_grad():
             for i in range(0, len(pairs), self.batch_size):
                 enc = self.a_tok(pairs[i:i + self.batch_size], truncation=True, padding=True,
-                                 max_length=512, return_tensors="pt").to(self.device)
+                                 max_length=ARTICLE_MAX_TOKENS, return_tensors="pt").to(self.device)
                 chunks.append(self.a_model(**enc).last_hidden_state[:, 0, :].cpu().numpy())
         return np.concatenate(chunks) if chunks else np.zeros((0, 768), dtype=np.float32)
 
+    def _cache_path(self, passages: list[Passage]) -> Path:
+        """An ordered subset has its own cache, even when its row count is unchanged."""
+        config = self.a_model.config
+        identity = [ARTICLE_ENCODER, config.name_or_path, getattr(config, "_commit_hash", None),
+                    self.a_tok.name_or_path, ARTICLE_MAX_TOKENS, "cls",
+                    [self.passage_pair(p) for p in passages]]
+        digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+        return EMBED_CACHE_DIR / f"{passages[0].pmcid}-{digest}.npy"
+
     def passage_embeddings(self, passages: list[Passage], use_cache: bool = True) -> np.ndarray:
-        """Embeddings for one article's passages, cached in data/cache/medcpt/<pmcid>.npy."""
+        """Return embeddings in the order requested, ignoring legacy PMCID-only caches."""
         if not passages:
             return np.zeros((0, 768), dtype=np.float32)
-        cache = EMBED_CACHE_DIR / f"{passages[0].pmcid}.npy"
-        if use_cache and cache.exists():
+        if not use_cache:
+            return self.encode_passages(passages).astype(np.float32)
+        cache = self._cache_path(passages)
+        if cache.exists():
             emb = np.load(cache)
-            if len(emb) == len(passages): # BUG: stall cache
+            if emb.shape == (len(passages), self.a_model.config.hidden_size):
                 return emb
         emb = self.encode_passages(passages).astype(np.float32)
-        if use_cache:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cache, emb)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        np.save(cache, emb)
         return emb
 
 
@@ -207,8 +230,10 @@ class Retriever:
         self._medcpt: Optional[MedCPT] = None
 
     @classmethod
-    def load(cls, use_dense: bool = True, device: Optional[str] = None) -> "Retriever":
-        return cls(BM25.load(), use_dense=use_dense, device=device)
+    def load(cls, use_dense: bool = True, device: Optional[str] = None,
+             validation_fold: Optional[int] = None) -> "Retriever":
+        """Pass the held-out fold during validation. Omit it for final inference."""
+        return cls(BM25.load(bm25_stats_path(validation_fold)), use_dense=use_dense, device=device)
 
     @property
     def medcpt(self) -> MedCPT:

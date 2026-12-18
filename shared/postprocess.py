@@ -1,19 +1,7 @@
-"""Step 5 - Check and format a Prediction into a valid submission row.
+"""Format predictions for review using the submission columns.
 
-Both architectures go through this step, so every output follows the same
-rules. The rules come directly from the official CohortX scorer
-(github.com/csisc/CohortX, CohortX_Task_1.ipynb):
-
-  * conditions  -> a non-empty JSON list of strings (parsed with literal_eval)
-  * study_type  -> INTERVENTIONAL | OBSERVATIONAL
-  * sex         -> ALL | MALE | FEMALE
-  * ages        -> "<number> <Unit>" or "Not Specified" (the scorer compares numbers only)
-  * eligibility -> the scorer splits the text on "Inclusion Criteria" /
-                   "Exclusion Criteria" and scores each part separately; an
-                   EMPTY part scores 0. So both headers are always written, a
-                   part is never empty, and those header phrases are removed
-                   from inside the bullets (otherwise the scorer would split
-                   the text in the wrong place).
+Unknown fields stay explicit. Check categorical fields against competition
+requirements before export instead of guessing study facts during formatting.
 """
 from __future__ import annotations
 
@@ -27,10 +15,6 @@ STUDY_TYPES = ("INTERVENTIONAL", "OBSERVATIONAL")
 SEXES = ("ALL", "MALE", "FEMALE")
 NOT_SPECIFIED = "Not Specified"
 
-# Used only when a section would otherwise be empty (an empty section scores 0).
-DEFAULT_INCLUSION = ["Patients diagnosed with the condition under study"]
-DEFAULT_EXCLUSION = ["Patients unable or unwilling to provide informed consent"]
-
 _UNITS = {"year": "Year", "yr": "Year", "y": "Year", "month": "Month", "mo": "Month",
           "week": "Week", "wk": "Week", "day": "Day", "d": "Day", "hour": "Hour", "h": "Hour"}
 _UNIT_IN_YEARS = {"Year": 1.0, "Month": 1 / 12, "Week": 1 / 52, "Day": 1 / 365, "Hour": 1 / 8760}
@@ -41,7 +25,7 @@ _BULLET = re.compile(r"^\s*(?:[-*•·▪◦]|\(?\d{1,2}[.)]|\(?[a-z][.)])\s+")
 # --------------------------------------------------------------------------- #
 # Single fields
 # --------------------------------------------------------------------------- #
-def normalize_study_type(value: Optional[str], default: str = "INTERVENTIONAL") -> str:
+def normalize_study_type(value: Optional[str], default: str = NOT_SPECIFIED) -> str:
     v = (value or "").strip().upper()
     if v.startswith("INTERV"):
         return "INTERVENTIONAL"
@@ -50,7 +34,7 @@ def normalize_study_type(value: Optional[str], default: str = "INTERVENTIONAL") 
     return default
 
 
-def normalize_sex(value: Optional[str], default: str = "ALL") -> str:
+def normalize_sex(value: Optional[str], default: str = NOT_SPECIFIED) -> str:
     v = (value or "").strip().upper()
     if v in ("MALE", "MEN", "M"):
         return "MALE"
@@ -130,8 +114,8 @@ def format_eligibility(
     """
     inc = [c for c in (clean_criterion(x) for x in inclusion or []) if c]
     exc = [c for c in (clean_criterion(x) for x in exclusion or []) if c]
-    inc = inc or list(default_inclusion or DEFAULT_INCLUSION)
-    exc = exc or list(default_exclusion or DEFAULT_EXCLUSION)
+    inc = inc or list(default_inclusion or [NOT_SPECIFIED])
+    exc = exc or list(default_exclusion or [NOT_SPECIFIED])
     return ("Inclusion Criteria:\n\n" + "\n".join(f"* {c}" for c in inc) +
             "\n\nExclusion Criteria:\n\n" + "\n".join(f"* {c}" for c in exc))
 
@@ -144,9 +128,9 @@ SUBMISSION_COLUMNS = ["pmcids", "conditions", "study_type", "sex",
 
 
 def to_submission_row(pred: Prediction) -> dict:
-    """Validated row with the 7 submission columns."""
-    minimum, maximum = fix_age_order(normalize_age(pred.minimum_age or None),
-                                     normalize_age(pred.maximum_age or None))
+    """Seven submission columns, retaining unknowns for review."""
+    minimum, maximum = fix_age_order(normalize_age(pred.minimum_age),
+                                     normalize_age(pred.maximum_age))
     return {
         "pmcids": pred.pmcid,
         "conditions": format_conditions(pred.conditions),

@@ -10,8 +10,8 @@ Passages
     inside one section. Windows may cross paragraph boundaries, because a
     criteria list is usually "Patients were eligible if:" + one item per
     paragraph. They never cross section boundaries. Very long windows are
-    shrunk to stay under `max_words`, so they fit retrieval encoders
-    (MedCPT reads 512 tokens at most).
+    shrunk to the word budget unless one sentence alone exceeds it.
+    MedCPT's separate 512-token limit also includes the heading.
 
 Every passage keeps the ids of its sentences, its heading and its position,
 so any prediction can be traced back to the exact sentences (evidence).
@@ -23,6 +23,8 @@ Usage:
 """
 from __future__ import annotations
 
+import logging
+import re
 from functools import lru_cache
 
 import pysbd
@@ -35,12 +37,29 @@ def _segmenter() -> pysbd.Segmenter:
     return pysbd.Segmenter(language="en", clean=False)
 
 
+def _join_continuations(parts: list[str]) -> list[str]:
+    """Keep detached punctuation and lowercase continuations after 'et al.' in context."""
+    sentences: list[str] = []
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        if sentences and re.fullmatch(r"[.,;\u200b\u200c]+", part):
+            sentences[-1] += part
+        elif sentences and part[0].islower() and re.search(r"\bet al\.$", sentences[-1], re.I):
+            sentences[-1] += " " + part
+        else:
+            sentences.append(part)
+    return sentences
+
+
 def _split(text: str) -> list[str]:
     try:
         parts = _segmenter().segment(text)
-    except Exception:                       # pySBD can fail on odd unicode; fall back
+    except Exception:
+        logging.getLogger(__name__).warning("pySBD failed, retaining the full paragraph", exc_info=True)
         parts = [text]
-    return [p.strip() for p in parts if p and p.strip()]
+    return _join_continuations(parts)
 
 
 def split_sentences(article: Article) -> list[Sentence]:

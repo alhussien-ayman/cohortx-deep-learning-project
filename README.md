@@ -15,10 +15,10 @@ We compare two architectures that share **one** data pipeline:
 ```
 shared/            pipeline used by BOTH architectures (import from here, do not copy)
   schema.py        data classes: Article, Section, Sentence, Passage, Prediction
-  parse.py         NXML -> Article (clean sections, no tables/figures/references)
+  parse.py         NXML -> Article (ordered sections, lists and selected criteria tables)
   segment.py       Article -> sentences (pySBD) -> overlapping passages
   retrieve.py      hybrid retrieval: BM25 + MedCPT, fused with RRF (as in TrialGPT)
-  postprocess.py   Prediction -> valid submission row (follows the official scorer)
+  postprocess.py   Prediction -> submission columns with explicit unknowns for review
   data.py          load labels, prepared files and folds
 scripts/
   download_data.py download the Kaggle data into data/
@@ -46,6 +46,15 @@ python scripts/prepare_data.py           # -> data/articles.jsonl, passages.json
 python scripts/prepare_data.py --embed   # optional: cache MedCPT embeddings (use a GPU)
 ```
 
+## What preprocessing preserves
+
+1. [The parser](shared/parse.py) visits paragraphs, lists and subsections in source order. When an explicit inclusion or exclusion label introduces a list, it becomes part of that list's heading path. The original label remains in the text once. A later item such as “Younger than 18 years” needs its heading to tell you whether it excludes someone.
+2. The parser reads selected simple criteria tables, including tables stored outside the body in a floats group. The heading path records the table, caption, data row and available column label. A diagnostic definition keeps its original term. Complex layouts, figures and most tables are still skipped.
+3. [Sentence splitting](shared/segment.py) runs per paragraph. Windows contain up to three sentences within one section and can cross paragraphs. A single long sentence can exceed 150 words. Check actual heading and text token lengths in [EDA 5](notebooks/05_passage_coverage.ipynb).
+4. The pipeline saves all input articles. Use the workbook to select training and test IDs. BM25 statistics use only workbook training articles. For validation, load the statistics that exclude the held-out fold as shown below.
+
+After changing preprocessing, rerun the preparation command and the [EDA checks](PREPROCESSING_ISSUES.md). Sentence and passage IDs can change. Run the small offline regression suite with `python -m unittest discover -s tests -v`. MedCPT caches are keyed by the ordered encoder inputs and encoder identity.
+
 ## Using the shared pipeline
 
 Always run from the repo root. In a notebook inside `notebooks/`, add `sys.path.append("..")` first.
@@ -57,11 +66,16 @@ from shared.postprocess import to_submission_row
 
 train = load_labels("Train")
 passages = load_passages()                    # {pmcid: [Passage, ...]}
-retriever = Retriever.load(use_dense=False)   # BM25 only = fast on CPU
-top = retriever.retrieve(passages["10011737"], field="eligibility", k=10)
+pmcid = train["pmcids"].iloc[0]
+retriever = Retriever.load(use_dense=False, validation_fold=folds[pmcid])
+top = retriever.retrieve(passages[pmcid], field="eligibility", k=10)
+for result in top:
+    print(result.passage.heading_path, result.passage.text)
 ```
 
-Both architectures must:
+For final inference, omit `validation_fold` to use all training articles. Keep each passage's heading path with its text when displaying or interpreting evidence. Missing study type, sex or criteria are marked `Not Specified` for review. Resolve categorical unknowns against scorer requirements before submitting.
+
+Both architectures must
 - Use the same `data/folds.json` for validation, so their scores can be compared.
 - Output a `shared.schema.Prediction` and pass it through `to_submission_row()`.
 - Eventually expose `predict(nxml_path) -> Prediction` in `arch_x/pipeline.py`, which the demo website will import.

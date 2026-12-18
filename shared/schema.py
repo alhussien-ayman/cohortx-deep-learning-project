@@ -102,7 +102,7 @@ class Sentence:
 
 @dataclass
 class Passage:
-    """A window of 1..N consecutive sentences from the same paragraph."""
+    """Consecutive sentences from one section, possibly spanning several paragraphs."""
 
     pmcid: str
     pid: int                         # passage index inside the article

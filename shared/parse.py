@@ -5,11 +5,10 @@ What we keep:
     journal subject categories, trial ids (NCT...) as a feature
   * every body section with its heading and the full heading path
     (e.g. ["Methods", "Study population", "Exclusion criteria"])
-  * paragraphs, where each list item becomes its own paragraph
-    (eligibility criteria are very often written as lists)
+  * paragraphs in reading order, including lists and selected criteria tables
 
 What we drop:
-  * citation markers ([1], (2, 3)), figures, tables, display formulas,
+  * citation markers ([1], (2, 3)), figures, non-criteria tables, display formulas,
     supplementary material, references and back matter
   * non-content body sections (acknowledgements, funding, conflicts of interest,
     author contributions, abbreviations, data availability)
@@ -29,7 +28,7 @@ from lxml import etree
 
 from shared.schema import Article, Section
 
-# Elements whose text we never want (and that we do not descend into).
+# Skip these during inline flattening. Tables have a separate structured reader.
 _SKIP_TAGS = {
     "fig", "fig-group", "table-wrap", "table-wrap-group", "table", "disp-formula",
     "tex-math", "graphic", "media", "supplementary-material", "ref-list", "fn-group",
@@ -82,33 +81,68 @@ def _local(el) -> str:
     return etree.QName(tag).localname if isinstance(tag, str) else ""
 
 
+def _citation(node) -> bool:
+    return node is not None and _local(node) == "xref" and node.get("ref-type") in ("bibr", "fn")
+
+
+def _tail(child) -> str:
+    """Drop a range separator only when both neighbors are removed citations."""
+    tail = child.tail or ""
+    if _citation(child) and _citation(child.getnext()) and re.fullmatch(r"[\s,;–—-]+", tail):
+        return ""
+    return tail
+
+
 def _iter_text(el, skip_lists: bool = False, block_separator: str = "") -> Iterator[str]:
     """Yield the text of `el`, skipping unwanted elements but keeping their tails."""
     name = _local(el)
     if not name:                                   # comments, processing instructions
         return
-    if name in _SKIP_TAGS or (name == "xref" and el.get("ref-type") in ("bibr", "fn")):
+    if name in _SKIP_TAGS or _citation(el):
         return
     if skip_lists and name in ("list", "sec"):
+        return
+    if name == "break":
+        yield " "
+        return
+    if name == "sup":
+        # Citation ranges leave separators behind after their xrefs disappear.
+        content = "".join(_inner_text(el, skip_lists, block_separator))
+        prev = el.getprevious()
+        if re.fullmatch(r"[\s,;–—-]*", content):
+            if el.find(".//xref") is not None or (_citation(prev) and _citation(el.getnext())):
+                return
+        parent = el.getparent()
+        prefix = prev.tail if prev is not None else getattr(parent, "text", "")
+        if re.search(r"(?<!\d)10$", prefix or "") and re.fullmatch(r"[+−-]?\d+", content):
+            yield "^"
+        yield content
         return
     separate = bool(block_separator) and name in _TEXT_BLOCKS
     if separate:
         yield block_separator
+    yield from _inner_text(el, skip_lists, block_separator)
+    if separate:
+        yield block_separator
+
+
+def _inner_text(el, skip_lists: bool, block_separator: str) -> Iterator[str]:
+    """Read the contents of an element, keeping text after skipped children."""
     if el.text:
         yield el.text
     for child in el:
         yield from _iter_text(child, skip_lists, block_separator)
         if child.tail:
-            yield child.tail
-    if separate:
-        yield block_separator
+            yield _tail(child)
 
 
 def clean_text(text: str) -> str:
     """Normalise unicode and whitespace, remove leftovers of citation markers."""
+    # Mark powers of ten before compatibility normalization flattens superscripts.
+    text = re.sub(r"(?<!\d)10(?=[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹])", "10^", text)
     text = unicodedata.normalize("NFKC", text)
-    text = re.sub(r"\s+", " ", text)
     text = _EMPTY_BRACKETS.sub("", text)
+    text = re.sub(r"\s+", " ", text)
     text = _SPACE_BEFORE_PUNCT.sub(r"\1", text)
     return text.strip()
 
@@ -120,42 +154,6 @@ def _text(el, skip_lists: bool = False) -> str:
 # --------------------------------------------------------------------------- #
 # Paragraphs and sections
 # --------------------------------------------------------------------------- #
-def _paragraphs(container) -> list[str]:
-    """Paragraphs directly inside a section (not inside its sub-sections).
-
-    A list item becomes its own paragraph, so criteria lists stay one-per-line.
-    """
-    out: list[str] = []
-
-    def visit(el) -> None:
-        name = _local(el)
-        if name in _SKIP_TAGS or name in ("sec", "title"):
-            return
-        if name == "p":
-            own = _text(el, skip_lists=True)
-            if own:
-                out.append(own)
-            for sub in el:                         # lists nested inside a paragraph
-                if _local(sub) == "list":
-                    visit(sub)
-        elif name == "list":
-            for item in el:
-                if _local(item) == "list-item":
-                    nested = [c for c in item if _local(c) == "list"]
-                    txt = _text(item, skip_lists=True)
-                    if txt:
-                        out.append(txt)
-                    for n in nested:
-                        visit(n)
-        elif name in _BLOCK_TAGS:
-            for child in el:
-                visit(child)
-
-    for child in container:
-        visit(child)
-    return out
-
-
 def classify_section(heading_path: list[str], sec_type_attr: str = "") -> str:
     """Map a heading path (top level first) to a canonical section type."""
     for part in sec_type_attr.lower().replace("|", " ").split():
@@ -169,40 +167,136 @@ def classify_section(heading_path: list[str], sec_type_attr: str = "") -> str:
     return "other"
 
 
-def _walk_sections(parent, path: list[str], parent_type_attr: str, out: list[Section]) -> None:
-    for sec in parent:
-        if _local(sec) != "sec":
-            continue
-        heading = _text(sec.find("title"))
-        if heading and _DROP_HEADINGS.search(heading):
-            continue
-        sec_path = path + [heading] if heading else list(path)
-        type_attr = sec.get("sec-type", "") or parent_type_attr
-        paragraphs = _paragraphs(sec)
+def _blocks(container) -> Iterator[str | etree._Element]:
+    """Yield prose and structural elements in XML order, including text after a list."""
+    mixed = _local(container) in {"p", "list-item", "td", "th"}
+    inline = [container.text or ""] if mixed else []
+    for child in container:
+        name = _local(child)
+        if name == "caption" and _local(container) == "boxed-text":
+            if caption := _text(child):
+                yield caption
+        elif name in _BLOCK_TAGS or name in {"list-item", "sec", "table-wrap"}:
+            if text := clean_text("".join(inline)):
+                yield text
+            inline.clear()
+            if name in {"sec", "table-wrap", "list"}:
+                yield child
+            else:
+                yield from _blocks(child)
+        elif mixed and name not in {"title", "caption"}:
+            inline.extend(_iter_text(child))
+        if mixed and child.tail:
+            inline.append(_tail(child))
+    if text := clean_text("".join(inline)):
+        yield text
+
+
+_CRITERIA_LABEL = re.compile(r"(?:inclusion|exclusion|eligibility) criteria\s*:?", re.I)
+
+
+def _sections(container, path: list[str], section_type: str, type_attr: str = "",
+              lead: str = "") -> Iterator[Section]:
+    """Keep prose runs on either side of a subsection or labelled list separate."""
+    paragraphs = [lead] if lead else []
+    heading = path[-1] if path else "Body"
+
+    def flush() -> Iterator[Section]:
         if paragraphs:
-            out.append(Section(
-                heading=heading or (path[-1] if path else ""),
-                heading_path=sec_path,
-                section_type=classify_section(sec_path, type_attr),
-                paragraphs=paragraphs,
-            ))
-        _walk_sections(sec, sec_path, type_attr, out)
+            yield Section(heading, path or ["Body"], section_type, paragraphs.copy())
+            paragraphs.clear()
+
+    def consume(parent) -> Iterator[Section]:
+        for block in _blocks(parent):
+            if isinstance(block, str):
+                # Decorative dividers and periods left after skipped formulas.
+                if not re.fullmatch(r"[.,;*\s\u200b\u200c]+", block):
+                    paragraphs.append(block)
+                continue
+            name = _local(block)
+            if name == "list":
+                if paragraphs and _CRITERIA_LABEL.fullmatch(paragraphs[-1]):
+                    label = paragraphs.pop()
+                    yield from flush()
+                    # Keep the original lead-in once and scope its heading to this list.
+                    yield from _sections(block, path + [label.rstrip(":")], section_type,
+                                         type_attr, lead=label)
+                else:
+                    yield from consume(block)
+            elif name == "table-wrap":
+                tables = list(_table_sections(block, path))
+                if tables:
+                    yield from flush()
+                    yield from tables
+            else:
+                title = _text(block.find("title"))
+                if section_type != "abstract" and _DROP_HEADINGS.search(title):
+                    continue
+                yield from flush()
+                child_path = path + [title] if title else path
+                attr = block.get("sec-type", "") or type_attr
+                kind = "abstract" if section_type == "abstract" else classify_section(child_path, attr)
+                yield from _sections(block, child_path, kind, attr)
+
+    yield from consume(container)
+    yield from flush()
+
+
+def _table_sections(wrap, path: list[str]) -> Iterator[Section]:
+    """Extract simple criteria tables only, keeping each cell with its column and row."""
+    caption = _text(wrap.find("caption"))
+    if re.search(r"\b(?:ancillary|tissue|study selection|articles|publications)\b", caption, re.I):
+        return
+    rows = wrap.findall(".//tr")
+    if not rows:
+        return
+    headers = [_text(cell) for cell in rows[0].findall("th")]
+    label = wrap.findtext("label") or wrap.get("id") or "Table"
+    base = path + [label.strip(), caption]
+    if [h.casefold() for h in headers] == ["term", "definition"]:
+        # Diagnostic definitions support interpreting the cohort. Keep the term
+        # with its definition, without assigning an inclusion/exclusion label.
+        for number, row in enumerate(rows[1:], 1):
+            cells = row.findall("td")
+            if len(cells) != 2:
+                continue
+            term = _text(cells[0])
+            if re.search(r"\b(?:diagnosis|diagnostic) criteria\b", term, re.I):
+                yield from _sections(cells[1], base + [f"Row {number}", term], "methods")
+        return
+    if not re.search(r"\b(?:inclusion|exclusion|eligibility) criteria\b", caption, re.I):
+        return
+    if headers:
+        if not all(_CRITERIA_LABEL.fullmatch(h) for h in headers):
+            return
+        rows = rows[1:]
+    # Avoid inferring column associations for spanned cells or review search results.
+    cells = [row.findall("td") for row in rows]
+    if any(len(row) != (len(headers) or 1) for row in cells):
+        return
+    for cell in wrap.iter("th", "td"):
+        if any(cell.get(attr, "1") != "1" for attr in ("rowspan", "colspan")):
+            return
+        if re.match(r"^(?:studies|papers|articles|trials)\b", _text(cell), re.I):
+            return
+
+    for number, row in enumerate(cells, 1):
+        for col, cell in enumerate(row):
+            location = base + [f"Row {number}"]
+            if headers:
+                location.append(headers[col])
+            for section in _sections(cell, location, "methods"):
+                # A <break/> can also be a line wrap inside a single rule.
+                section.paragraphs = [
+                    part for text in section.paragraphs
+                    for part in re.split(r"\s+(?=[•●]|\(\d+\)\s)", text)
+                ]
+                yield section
 
 
 def _parse_abstract(abstract_el) -> list[Section]:
-    sections: list[Section] = []
-    subsecs = [c for c in abstract_el if _local(c) == "sec"]
-    if subsecs:
-        for sec in subsecs:
-            heading = _text(sec.find("title")) or "Abstract"
-            paragraphs = _paragraphs(sec)
-            if paragraphs:
-                sections.append(Section(heading, ["Abstract", heading], "abstract", paragraphs))
-    else:
-        paragraphs = _paragraphs(abstract_el)
-        if paragraphs:
-            sections.append(Section("Abstract", ["Abstract"], "abstract", paragraphs))
-    return sections
+    """Preserve direct paragraphs and structured subsections in reading order."""
+    return list(_sections(abstract_el, ["Abstract"], "abstract"))
 
 
 # --------------------------------------------------------------------------- #
@@ -236,10 +330,9 @@ def parse_nxml(path: str | Path, pmcid: Optional[str] = None) -> Article:
 
     body = root.find("./body")
     if body is not None:
-        loose = _paragraphs(body)                  # text directly under <body>
-        if loose:
-            article.body.append(Section("Body", ["Body"], "other", loose))
-        _walk_sections(body, [], "", article.body)
+        article.body.extend(_sections(body, [], "other"))
+    for table in root.findall("./floats-group/table-wrap"):
+        article.body.extend(_table_sections(table, []))
 
     # A block break ends a match even when one block ends in "NCT" and the
     # next starts with digits. Inline formatting still joins normally.

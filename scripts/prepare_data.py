@@ -8,7 +8,8 @@ Creates in data/:
     articles.jsonl     one parsed Article per line
     sentences.jsonl    every sentence with its location
     passages.jsonl     overlapping 1-3 sentence passages
-    bm25_stats.json    BM25 document frequencies over all passages
+    bm25_stats.json    BM25 statistics over training articles
+    bm25_stats_fold_N.json    BM25 statistics excluding validation fold N
     folds.json         5-fold split of the Train articles (same folds for A and B)
 """
 import argparse
@@ -25,7 +26,8 @@ from tqdm import tqdm  # noqa: E402
 from shared.data import (ARTICLES_PATH, FOLDS_PATH, NXML_DIR, PASSAGES_PATH,  # noqa: E402
                          SENTENCES_PATH, load_labels, write_jsonl)
 from shared.parse import parse_nxml  # noqa: E402
-from shared.retrieve import BM25, Retriever  # noqa: E402
+from shared.retrieve import BM25, Retriever, bm25_stats_path  # noqa: E402
+from shared.schema import Passage  # noqa: E402
 from shared.segment import make_passages, split_sentences  # noqa: E402
 
 N_FOLDS = 5
@@ -41,6 +43,13 @@ def make_folds() -> dict:
         for i in val_idx:
             folds[train["pmcids"].iloc[i]] = fold
     return folds
+
+
+def fit_bm25(by_article: dict[str, list[Passage]], folds: dict[str, int],
+             validation_fold: int | None = None) -> BM25:
+    """Only workbook training IDs are eligible, even when no fold is held out."""
+    return BM25.fit(p.text for pmcid, fold in folds.items() if fold != validation_fold
+                    for p in by_article[pmcid])
 
 
 def main() -> None:
@@ -63,17 +72,21 @@ def main() -> None:
         passages.extend(p.to_dict() for p in pas)
         by_article[article.pmcid] = pas
 
+    folds = make_folds()
+    expected = set(folds) | set(load_labels("Test")["pmcids"])
+    missing = expected - by_article.keys()
+    if missing or len(articles) != len(by_article):
+        sys.exit(f"Check article IDs before saving. Missing {sorted(missing)}, "
+                 f"duplicate count {len(articles) - len(by_article)}")
     write_jsonl(ARTICLES_PATH, articles)
     write_jsonl(SENTENCES_PATH, sentences)
     write_jsonl(PASSAGES_PATH, passages)
     print(f"{len(articles)} articles, {len(sentences)} sentences, {len(passages)} passages")
-    # TODO: Possible data leakage: passages from train and test share statistics. Should we compute BM25 stats only on train passages?
-    BM25.fit(p["text"] for p in passages).save()
-    print("BM25 statistics saved")
-
-    folds = make_folds()
     FOLDS_PATH.write_text(json.dumps(folds, indent=0))
     print(f"{N_FOLDS} folds saved for {len(folds)} train articles")
+    for held_out in [None, *range(N_FOLDS)]:
+        fit_bm25(by_article, folds, held_out).save(bm25_stats_path(held_out))
+    print("Training and fold-specific BM25 statistics saved")
 
     if args.embed:
         medcpt = Retriever.load().medcpt
