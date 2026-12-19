@@ -4,6 +4,9 @@ data/*
 
 # Model weights / caches
 models/
+!arch_a/models/
+arch_a/models/*
+!arch_a/models/*.ipynb
 *.pt
 *.bin
 *.safetensors
@@ -28,3 +31,5 @@ kaggle.json
 Thumbs.db
 .vscode/
 .idea/
+
+tests
