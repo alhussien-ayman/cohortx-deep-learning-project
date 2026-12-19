@@ -23,7 +23,7 @@ shared/            pipeline used by BOTH architectures (import from here, do not
 scripts/
   download_data.py download the Kaggle data into data/
   prepare_data.py  parse + segment all articles once; BM25 stats; 5 folds
-arch_a/            Architecture A (empty for now)
+arch_a/            Architecture A, including eligibility experiments
 arch_b/            Architecture B (empty for now)
 data/              NOT in git (created by the scripts)
 ```
@@ -82,6 +82,7 @@ Both architectures must
 
 ## Workflow
 
+- Use the [BART notebook](arch_a/models/bart.ipynb) for the Architecture A eligibility experiment.
 - Experiment in a notebook, then move the working code to a `.py` file.
 - `main` is protected. Work on short branches (`shared/...`, `a/...`, `b/...`) and open a Pull Request.
 - Changes to `shared/` affect both teams, so they need a review from the other team.
