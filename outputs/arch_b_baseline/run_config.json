@@ -1,7 +1,7 @@
 {
   "split": "Train",
   "fold": 0,
-  "n_articles": 5,
+  "n_articles": 84,
   "embedding_model": "NeuML/pubmedbert-base-embeddings",
   "embedding_max_length": 512,
   "qwen_model": "Qwen/Qwen2.5-1.5B-Instruct",
