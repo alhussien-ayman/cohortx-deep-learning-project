@@ -1,0 +1,19 @@
+{
+  "split": "Train",
+  "fold": 0,
+  "n_articles": 5,
+  "embedding_model": "NeuML/pubmedbert-base-embeddings",
+  "embedding_max_length": 512,
+  "qwen_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "qwen_4bit": false,
+  "top_k_total": 20,
+  "retrieval_queries": {
+    "conditions": "Which disease, disorder, or medical condition defines the patient population or is being investigated in this study?",
+    "study_type": "What is the study design? Look for whether the research is an interventional clinical trial or an observational study, including randomization, treatment assignment, cohort, case-control, or cross-sectional design.",
+    "sex": "What sex or sexes are eligible for participation? Look for explicit male, female, men, women, or both-sexes eligibility restrictions.",
+    "minimum_age": "What is the minimum or lower age limit required for an eligible participant, including age thresholds expressed in years, months, weeks, or days?",
+    "maximum_age": "What is the maximum or upper age limit allowed for an eligible participant, including age thresholds expressed in years, months, weeks, or days?",
+    "eligibility_criteria": "What are the study participant inclusion criteria and exclusion criteria? Find explicit eligibility requirements and reasons for exclusion."
+  },
+  "selection": "round-robin merge of six cosine-similarity rankings"
+}

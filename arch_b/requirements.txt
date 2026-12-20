@@ -1,0 +1,7 @@
+# PyTorch is normally preinstalled in Kaggle; install separately if needed.
+sentence-transformers>=3.0
+transformers>=4.45
+accelerate>=0.30
+bitsandbytes>=0.43
+tqdm>=4.65
+openpyxl>=3.1
