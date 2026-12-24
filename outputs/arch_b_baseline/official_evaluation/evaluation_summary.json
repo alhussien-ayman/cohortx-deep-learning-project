@@ -1,0 +1,15 @@
+{
+  "metric_name": "Official CohortX Task 1 scorer (faithful mirror of csisc/CohortX)",
+  "split": "Train",
+  "prediction_records": 84,
+  "matched_articles": 84,
+  "field_means": {
+    "conditions": 0.4130740463733673,
+    "study_type": 0.859795868396759,
+    "sex": 0.111278235912323,
+    "minimum_age": 0.08333333333333333,
+    "maximum_age": 0.5595238095238095,
+    "eligibility_criteria": 0.261375
+  },
+  "official_composite": 0.38139671558993204
+}
