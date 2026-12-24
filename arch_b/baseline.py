@@ -1,17 +1,17 @@
-"""Naive Architecture B baseline for CohortX Task 1.
+"""Architecture B baseline for CohortX Task 1.
 
 Pipeline
 --------
 1. Load the already-prepared article and passage JSONL files.
-2. Embed every passage with NeuML/pubmedbert-base-embeddings via SentenceTransformers.
-3. Embed six field queries with the same sentence-embedding model.
-4. Retrieve 20 unique passages per article using round-robin top-ranked
-   results across the six fields (so one field cannot consume the whole budget).
-5. Concatenate the selected passages, preserving headings and passage IDs.
-6. Ask Qwen2.5-1.5B-Instruct for all six CohortX fields in one JSON response.
-7. Save predictions, evidence/retrieval details, and a submission-format CSV.
+2. Retrieve candidate passages with the shared hybrid retriever
+   (shared/retrieve.py: BM25 + MedCPT encoders fused with RRF; BM25 statistics
+   of the held-out fold are excluded on validation runs).
+3. Round-robin merge the per-field rankings into 20 unique passages
+   (so one field cannot consume the whole budget).
+4. Concatenate the selected passages, preserving headings and passage IDs.
+5. Ask Qwen2.5-1.5B-Instruct for all six CohortX fields in one JSON response.
+6. Save predictions, retrieval details, and a submission-format CSV.
 
-This script intentionally does NOT import or use BM25 or MedCPT.
 Run it from the repository root, e.g.:
     python arch_b/baseline.py --split Train --fold 0 --limit 5
     python arch_b/baseline.py --split Test --limit 5
@@ -19,15 +19,12 @@ Run it from the repository root, e.g.:
 from __future__ import annotations
 
 import argparse
-import gc
-import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import torch
 from tqdm.auto import tqdm
 
@@ -36,71 +33,48 @@ sys.path.insert(0, str(ROOT))
 
 from shared.data import load_articles, load_folds, load_labels, load_passages  # noqa: E402
 from shared.postprocess import to_submission_row  # noqa: E402
+from shared.retrieve import FIELD_QUERIES as RETRIEVAL_QUERIES, Retriever  # noqa: E402
 from shared.schema import Prediction  # noqa: E402
 
 
-# NeuML's PubMedBERT model fine-tuned for sentence/paragraph embeddings.
-# Hugging Face model card: https://huggingface.co/NeuML/pubmedbert-base-embeddings
-# The documented SentenceTransformer module uses mean-token pooling and
-# max_seq_length=512.
-EMBEDDING_MODEL_NAME = "NeuML/pubmedbert-base-embeddings"
-DEFAULT_EMBEDDING_MAX_LENGTH = 512
 DEFAULT_QWEN_NAME = "Qwen/Qwen2.5-1.5B-Instruct"
 
-# Six separate questions, one for each competition output field.
-# The passages are ranked independently for each query and then merged.
-FIELD_QUERIES: dict[str, str] = {
-    "conditions": (
-        "Which disease, disorder, or medical condition defines the patient "
-        "population or is being investigated in this study?"
-    ),
-    "study_type": (
-        "What is the study design? Look for whether the research is an "
-        "interventional clinical trial or an observational study, including "
-        "randomization, treatment assignment, cohort, case-control, or "
-        "cross-sectional design."
-    ),
-    "sex": (
-        "What sex or sexes are eligible for participation? Look for explicit "
-        "male, female, men, women, or both-sexes eligibility restrictions."
-    ),
-    "minimum_age": (
-        "What is the minimum or lower age limit required for an eligible "
-        "participant, including age thresholds expressed in years, months, "
-        "weeks, or days?"
-    ),
-    "maximum_age": (
-        "What is the maximum or upper age limit allowed for an eligible "
-        "participant, including age thresholds expressed in years, months, "
-        "weeks, or days?"
-    ),
-    "eligibility_criteria": (
-        "What are the study participant inclusion criteria and exclusion "
-        "criteria? Find explicit eligibility requirements and reasons for exclusion."
-    ),
-}
-FIELD_ORDER = list(FIELD_QUERIES)
+# Retrieval uses the shared hybrid retriever (shared/retrieve.py):
+# BM25 + MedCPT dense encoders fused with reciprocal rank fusion.  Its
+# per-field query groups are: eligibility, age, sex, conditions, study_type.
+RETRIEVAL_FIELDS = list(RETRIEVAL_QUERIES)
+
+# The six competition fields, in submission order (for evidence parsing).
+FIELD_ORDER = [
+    "conditions", "study_type", "sex",
+    "minimum_age", "maximum_age", "eligibility_criteria",
+]
 
 SYSTEM_PROMPT = """You are a careful biomedical research information-extraction assistant.
 Extract the six CohortX study-cohort fields using ONLY the article title and
 retrieved evidence passages supplied by the user. Do not use outside knowledge.
-Do not guess. If a field is not supported by the supplied text, return
-\"Not Specified\" (or an empty list for a list field).
+Prefer the most specific answer the supplied passages support; return
+\"Not Specified\" (or an empty list for a list field) only when no passage
+addresses the field.
 
 Important distinctions:
 - conditions: medical conditions/diseases defining the study cohort, not tests,
-  procedures, outcomes, biomarkers, or imaging modalities.
+  procedures, outcomes, biomarkers, or imaging modalities. If the passages
+  describe the study population, \"conditions\" MUST name the disease(s) studied.
 - study_type: use exactly INTERVENTIONAL, OBSERVATIONAL, or Not Specified.
-- sex: use exactly ALL, MALE, FEMALE, or Not Specified. Use ALL only when the
-  text supports eligibility of both sexes or does not restrict sex; do not infer
-  sex solely from a disease name.
+  Randomized or controlled trial, or explicit intervention assignment ->
+  INTERVENTIONAL. Retrospective, prospective, cohort, case-control, or
+  cross-sectional design -> OBSERVATIONAL.
+- sex: use exactly ALL, MALE, FEMALE, or Not Specified. If the article enrols
+  both sexes, or sets no sex restriction, answer ALL; do not infer sex solely
+  from a disease name.
 - minimum_age and maximum_age: report the explicit eligibility limits with units,
-  e.g. \"18 Years\", \"6 Months\". Do not mistake a participant's observed age,
-  mean age, or results-table age for an eligibility limit.
+  e.g. \"18 Years\", \"6 Months\". Look for threshold patterns such as
+  \"aged 18-65 years\", \">=18 years\", \"age > 50\", \"18 years or older\" and
+  return the exact number and unit as the minimum or maximum. Do not mistake a
+  participant's observed age, mean age, or results-table age for a limit.
 - eligibility_criteria: separate explicit inclusion and exclusion requirements.
   Do not invent criteria. Return empty arrays when no relevant criteria are found.
-- Evidence: for each field, list the IDs of the supplied passages that directly
-  support the answer. Use only IDs that appear in the supplied passages.
 
 Return exactly one valid JSON object, with no Markdown fences and no prose,
 using this schema:
@@ -113,181 +87,75 @@ using this schema:
   \"eligibility_criteria\": {
     \"inclusion\": [\"criterion 1\"],
     \"exclusion\": [\"criterion 1\"]
-  },
-  \"evidence\": {
-    \"conditions\": [\"P12\"],
-    \"study_type\": [\"P4\"],
-    \"sex\": [\"P8\"],
-    \"minimum_age\": [\"P20\"],
-    \"maximum_age\": [],
-    \"eligibility_criteria\": [\"P20\"]
   }
 }
 """
 
 
-class NeuMLPubMedBERTEncoder:
-    """NeuML PubMedBERT sentence embeddings, normalized for cosine search.
-
-    This follows the Hugging Face model card's SentenceTransformers usage:
-        model = SentenceTransformer("NeuML/pubmedbert-base-embeddings")
-        embeddings = model.encode(texts)
-
-    We additionally request normalized NumPy embeddings so dot products in
-    retrieve_top_passages() are cosine similarities.
-    """
-
-    def __init__(self, model_name: str, device: str, batch_size: int,
-                 max_length: int = DEFAULT_EMBEDDING_MAX_LENGTH):
-        from sentence_transformers import SentenceTransformer
-
-        if max_length < 1:
-            raise ValueError("embedding max length must be a positive integer")
-        self.model_name = model_name
-        self.device = str(device)
-        self.batch_size = batch_size
-        self.max_length = max_length
-        print(f"Loading NeuML sentence-embedding model: {model_name} on {self.device}", flush=True)
-        self.model = SentenceTransformer(model_name, device=self.device)
-        # The model card documents max_seq_length=512. Keep that as the default,
-        # while allowing an explicit CLI override for controlled experiments.
-        self.model.max_seq_length = max_length
-        self.model.eval()
-        self.embedding_dimension = int(self.model.get_sentence_embedding_dimension())
-        if self.embedding_dimension != 768:
-            print(
-                f"WARNING: expected 768 dimensions from this model card, "
-                f"but the loaded model reports {self.embedding_dimension}.",
-                flush=True,
-            )
-
-    @staticmethod
-    def passage_input(passage: Any) -> str:
-        heading_path = getattr(passage, "heading_path", None) or []
-        heading = " / ".join(str(x) for x in heading_path if str(x).strip())
-        if not heading:
-            heading = getattr(passage, "heading", "") or "Unknown section"
-        return f"Section: {heading}\nPassage: {passage.text}"
-
-    def encode(self, texts: list[str], desc: str = "Embedding") -> np.ndarray:
-        if not texts:
-            return np.zeros((0, self.embedding_dimension), dtype=np.float32)
-
-        all_embeddings: list[np.ndarray] = []
-        batches = range(0, len(texts), self.batch_size)
-        for start in tqdm(batches, desc=desc, leave=False):
-            batch_texts = texts[start:start + self.batch_size]
-            # SentenceTransformers applies the model's configured Transformer
-            # and mean-pooling modules. Do not manually pool token embeddings.
-            batch_embeddings = self.model.encode(
-                batch_texts,
-                batch_size=self.batch_size,
-                show_progress_bar=False,
-                convert_to_numpy=True,
-                normalize_embeddings=True,
-            )
-            all_embeddings.append(np.asarray(batch_embeddings, dtype=np.float32))
-
-        return np.concatenate(all_embeddings, axis=0).astype(np.float32, copy=False)
-
-    def encode_queries(self) -> tuple[list[str], np.ndarray]:
-        names = FIELD_ORDER.copy()
-        queries = [FIELD_QUERIES[name] for name in names]
-        return names, self.encode(queries, desc="Embedding field queries")
-
-    def passage_embeddings(self, pmcid: str, passages: list[Any],
-                           cache_dir: Path, use_cache: bool = True) -> np.ndarray:
-        texts = [self.passage_input(p) for p in passages]
-        # Include model and max length so vectors from another model/configuration
-        # cannot accidentally be reused.
-        signature = hashlib.sha256(
-            json.dumps(
-                {
-                    "model": self.model_name,
-                    "max_length": self.max_length,
-                    "texts": texts,
-                },
-                ensure_ascii=False,
-                sort_keys=True,
-            ).encode("utf-8")
-        ).hexdigest()[:16]
-        cache_path = cache_dir / f"PMC{pmcid}_{signature}.npy"
-
-        if use_cache and cache_path.exists():
-            cached = np.load(cache_path)
-            expected_shape = (len(passages), self.embedding_dimension)
-            if cached.shape == expected_shape:
-                return cached.astype(np.float32, copy=False)
-
-        embeddings = self.encode(texts, desc=f"PMC{pmcid}: passage embeddings")
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        np.save(cache_path, embeddings)
-        return embeddings
-
-
 def retrieve_top_passages(
+    retriever: Retriever,
     passages: list[Any],
-    passage_embeddings: np.ndarray,
-    query_names: list[str],
-    query_embeddings: np.ndarray,
     top_k: int = 20,
 ) -> list[dict[str, Any]]:
-    """Round-robin merge of six field rankings, returning <= top_k unique passages.
+    """Round-robin merge of the per-field hybrid rankings -> <= top_k passages.
 
-    Each field ranks all passages by cosine similarity. We take the highest-ranked
-    passage for each field, then the second-highest for each field, and so on until
-    we have 20 unique passages. This gives all six fields a chance to contribute.
+    The shared Retriever (BM25 + MedCPT, fused with RRF) ranks the passages for
+    each retrieval field (eligibility, age, sex, conditions, study_type). We
+    take the highest-ranked passage for each field, then the second-highest for
+    each field, and so on until we have top_k unique passages, so no single
+    field can consume the whole budget.
     """
     if not passages:
         return []
-    if len(passages) != passage_embeddings.shape[0]:
-        raise ValueError("Passage count does not match the number of embeddings")
 
-    # Both passage and query vectors are L2-normalized, so dot product = cosine.
-    similarities = query_embeddings @ passage_embeddings.T
-    rankings = [np.argsort(-similarities[i], kind="stable") for i in range(len(query_names))]
+    per_field: dict[str, list[Any]] = {
+        field: retriever.retrieve(passages, field=field, k=top_k)
+        for field in RETRIEVAL_FIELDS
+    }
 
-    selected: list[int] = []
-    selected_set: set[int] = set()
-    selected_by: dict[int, list[str]] = {}
+    field_scores: dict[int, dict[str, float]] = {}
     rank_by_field: dict[int, dict[str, int]] = {}
+    for field, hits in per_field.items():
+        for rank, hit in enumerate(hits, start=1):
+            pid = hit.passage.pid
+            field_scores.setdefault(pid, {})[field] = float(hit.score)
+            rank_by_field.setdefault(pid, {})[field] = rank
 
-    max_depth = max((len(r) for r in rankings), default=0)
-    for depth in range(max_depth):
-        for q_idx, field_name in enumerate(query_names):
-            if depth >= len(rankings[q_idx]):
+    selected: list[Any] = []
+    seen: set[int] = set()
+    depth = 0
+    while len(selected) < top_k:
+        progressed = False
+        for field in RETRIEVAL_FIELDS:
+            hits = per_field[field]
+            if depth >= len(hits):
                 continue
-            passage_idx = int(rankings[q_idx][depth])
-            rank_by_field.setdefault(passage_idx, {})[field_name] = depth + 1
-            if passage_idx not in selected_set:
-                selected.append(passage_idx)
-                selected_set.add(passage_idx)
-                selected_by[passage_idx] = [field_name]
-            else:
-                selected_by.setdefault(passage_idx, []).append(field_name)
-            if len(selected) >= top_k:
-                break
-        if len(selected) >= top_k:
+            progressed = True
+            passage = hits[depth].passage
+            if passage.pid not in seen:
+                seen.add(passage.pid)
+                selected.append(passage)
+                if len(selected) >= top_k:
+                    break
+        if not progressed:
             break
+        depth += 1
 
     results: list[dict[str, Any]] = []
-    for idx in selected:
-        p = passages[idx]
-        field_scores = {
-            name: float(similarities[q_idx, idx])
-            for q_idx, name in enumerate(query_names)
-        }
+    for passage in selected:
+        scores = field_scores.get(passage.pid, {})
         results.append({
-            "passage": p,
-            "similarity": float(max(field_scores.values())) if field_scores else 0.0,
-            "field_scores": field_scores,
-            "retrieved_for": selected_by.get(idx, []),
-            "rank_by_field": rank_by_field.get(idx, {}),
+            "passage": passage,
+            "similarity": max(scores.values()) if scores else 0.0,
+            "field_scores": scores,
+            "retrieved_for": [f for f in RETRIEVAL_FIELDS if f in scores],
+            "rank_by_field": rank_by_field.get(passage.pid, {}),
         })
 
     # Present the chosen passages in original article order for readability.
     results.sort(key=lambda item: (item["passage"].position, item["passage"].pid))
     return results
+
 
 
 def build_user_prompt(article: Any, retrieved: list[dict[str, Any]]) -> str:
@@ -507,13 +375,13 @@ def run(args: argparse.Namespace) -> None:
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    encoder = NeuMLPubMedBERTEncoder(
-        model_name=args.embedding_model,
-        device=device,
-        batch_size=args.embedding_batch_size,
-        max_length=args.embedding_max_length,
-    )
-    query_names, query_embeddings = encoder.encode_queries()
+    # Shared hybrid retriever: BM25 + MedCPT, fused with RRF.  During
+    # validation the BM25 statistics of the held-out fold are used, so no
+    # passage of the validation fold contributes IDF.
+    validation_fold = args.fold if args.split == "Train" else None
+    retriever = Retriever.load(use_dense=True, device=device,
+                               validation_fold=validation_fold)
+    print(f"Retriever: shared hybrid (BM25 + MedCPT + RRF) on {device}", flush=True)
 
     print(f"Loading Qwen: {args.qwen_model}", flush=True)
     qwen_model, qwen_tokenizer = load_qwen(args.qwen_model, four_bit=not args.no_4bit)
@@ -522,10 +390,6 @@ def run(args: argparse.Namespace) -> None:
     if not out_dir.is_absolute():
         out_dir = ROOT / out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache_dir = Path(args.cache_dir)
-    if not cache_dir.is_absolute():
-        cache_dir = ROOT / cache_dir
-    cache_dir.mkdir(parents=True, exist_ok=True)
 
     predictions_jsonl = out_dir / "predictions.jsonl"
     retrieval_jsonl = out_dir / "retrieved_passages.jsonl"
@@ -534,13 +398,12 @@ def run(args: argparse.Namespace) -> None:
         "split": args.split,
         "fold": args.fold,
         "n_articles": len(selected_ids),
-        "embedding_model": args.embedding_model,
-        "embedding_max_length": args.embedding_max_length,
+        "retrieval": "shared Retriever: BM25 + MedCPT dense encoders, RRF k=60",
         "qwen_model": args.qwen_model,
         "qwen_4bit": not args.no_4bit,
         "top_k_total": args.top_k,
-        "retrieval_queries": FIELD_QUERIES,
-        "selection": "round-robin merge of six cosine-similarity rankings",
+        "retrieval_queries": RETRIEVAL_QUERIES,
+        "selection": "round-robin merge of the per-field hybrid rankings",
     }
     (out_dir / "run_config.json").write_text(
         json.dumps(run_config, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -560,17 +423,9 @@ def run(args: argparse.Namespace) -> None:
                 print(f"WARNING: PMC{pmcid} has no passages; skipped")
                 continue
 
-            passage_embeddings = encoder.passage_embeddings(
-                pmcid=pmcid,
-                passages=article_passages,
-                cache_dir=cache_dir,
-                use_cache=not args.no_embedding_cache,
-            )
             retrieved = retrieve_top_passages(
+                retriever=retriever,
                 passages=article_passages,
-                passage_embeddings=passage_embeddings,
-                query_names=query_names,
-                query_embeddings=query_embeddings,
                 top_k=args.top_k,
             )
             user_prompt = build_user_prompt(article, retrieved)
@@ -626,7 +481,7 @@ def run(args: argparse.Namespace) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Naive NeuML PubMedBERT embeddings + Qwen Architecture B baseline")
+    parser = argparse.ArgumentParser(description="Architecture B baseline (shared hybrid retrieval + Qwen)")
     parser.add_argument("--split", choices=["Train", "Test"], default="Train",
                         help="Run on Train (optionally one validation fold) or competition Test articles.")
     parser.add_argument("--fold", type=int, choices=range(5), default=None,
@@ -635,19 +490,11 @@ def parse_args() -> argparse.Namespace:
                         help="Maximum articles to run; 0 means all selected articles. Default: 5 smoke-test articles.")
     parser.add_argument("--top-k", type=int, default=20,
                         help="Total unique passages sent to Qwen per article. Default: 20.")
-    parser.add_argument("--embedding-model", default=EMBEDDING_MODEL_NAME,
-                        help="SentenceTransformer model used for passage/query embeddings.")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
-    parser.add_argument("--embedding-batch-size", type=int, default=16)
-    parser.add_argument("--embedding-max-length", type=int, default=DEFAULT_EMBEDDING_MAX_LENGTH,
-                        help="Maximum input tokens; the NeuML model card documents 512.")
     parser.add_argument("--max-new-tokens", type=int, default=1024)
     parser.add_argument("--no-4bit", action="store_true",
                         help="Load Qwen without 4-bit quantization; requires substantially more memory.")
-    parser.add_argument("--no-embedding-cache", action="store_true",
-                        help="Recompute all passage embeddings instead of loading cached vectors.")
-    parser.add_argument("--cache-dir", default="data/neuml_pubmedbert_cache")
     parser.add_argument("--output-dir", default="outputs/arch_b_baseline")
     return parser.parse_args()
 
