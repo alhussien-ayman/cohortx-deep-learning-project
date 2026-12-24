@@ -1,0 +1,38 @@
+{
+  "split": "Train",
+  "fold": 0,
+  "n_articles": 84,
+  "retrieval": "shared Retriever: BM25 + MedCPT dense encoders, RRF k=60",
+  "qwen_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "qwen_4bit": false,
+  "top_k_total": 20,
+  "retrieval_queries": {
+    "eligibility": [
+      "inclusion criteria",
+      "exclusion criteria",
+      "patients were eligible if",
+      "patients were excluded if",
+      "eligibility criteria for study participants"
+    ],
+    "age": [
+      "patients aged 18 years or older",
+      "age range of eligible participants in years",
+      "children aged between"
+    ],
+    "sex": [
+      "only male patients",
+      "only female patients women",
+      "men and women were enrolled"
+    ],
+    "conditions": [
+      "patients diagnosed with disease",
+      "study population with the condition"
+    ],
+    "study_type": [
+      "randomized controlled trial",
+      "retrospective observational cohort study",
+      "study design"
+    ]
+  },
+  "selection": "round-robin merge of the per-field hybrid rankings"
+}

@@ -1,0 +1,19 @@
+{
+  "metric_name": "Simple diagnostic score (not official CohortX score)",
+  "split": "Train",
+  "prediction_records": 84,
+  "matched_articles": 84,
+  "unmatched_prediction_pmcids": [],
+  "coverage_of_predictions": 1.0,
+  "field_means": {
+    "conditions_f1": 0.20458410636982066,
+    "study_type_exact": 0.6071428571428571,
+    "sex_exact": 0.4642857142857143,
+    "minimum_age_overlap": 0.09523809523809523,
+    "maximum_age_overlap": 0.5476190476190477,
+    "eligibility_f1": 0.00893864385927878,
+    "simple_six_field_mean": 0.321301410752469
+  },
+  "simple_six_field_mean": 0.321301410752469,
+  "note": "Conditions and eligibility use word-token F1; study type and sex use exact match; ages use the proposal's numeric-set overlap. This is a lightweight diagnostic, not the official competition scorer."
+}
