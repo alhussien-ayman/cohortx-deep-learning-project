@@ -385,6 +385,11 @@ def run(args: argparse.Namespace) -> None:
 
     print(f"Loading Qwen: {args.qwen_model}", flush=True)
     qwen_model, qwen_tokenizer = load_qwen(args.qwen_model, four_bit=not args.no_4bit)
+    if args.adapter:
+        from peft import PeftModel
+        print(f"Loading LoRA adapter: {args.adapter}", flush=True)
+        qwen_model = PeftModel.from_pretrained(qwen_model, args.adapter)
+        qwen_model.eval()
 
     out_dir = Path(args.output_dir)
     if not out_dir.is_absolute():
@@ -400,6 +405,7 @@ def run(args: argparse.Namespace) -> None:
         "n_articles": len(selected_ids),
         "retrieval": "shared Retriever: BM25 + MedCPT dense encoders, RRF k=60",
         "qwen_model": args.qwen_model,
+        "adapter": args.adapter,
         "qwen_4bit": not args.no_4bit,
         "top_k_total": args.top_k,
         "retrieval_queries": RETRIEVAL_QUERIES,
@@ -491,6 +497,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--top-k", type=int, default=20,
                         help="Total unique passages sent to Qwen per article. Default: 20.")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
+    parser.add_argument("--adapter", default=None,
+                        help="Optional LoRA adapter directory (from arch_b/sft_train.py) to attach.")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     parser.add_argument("--max-new-tokens", type=int, default=1024)
     parser.add_argument("--no-4bit", action="store_true",

@@ -5,3 +5,6 @@ accelerate>=0.30
 bitsandbytes>=0.43
 tqdm>=4.65
 openpyxl>=3.1
+
+# LoRA adapter training/eval (Architecture B SFT)
+peft>=0.13
