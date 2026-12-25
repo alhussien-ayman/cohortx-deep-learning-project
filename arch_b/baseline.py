@@ -407,6 +407,9 @@ def run(args: argparse.Namespace) -> None:
 
     if args.limit > 0:
         selected_ids = selected_ids[:args.limit]
+    if args.only_pmcids:
+        keep = {x.strip() for x in args.only_pmcids.split(",") if x.strip()}
+        selected_ids = [p for p in selected_ids if p in keep]
     if not selected_ids:
         raise RuntimeError("No article IDs selected. Check Task_1.xlsx and data/folds.json.")
 
@@ -448,6 +451,9 @@ def run(args: argparse.Namespace) -> None:
         "adapter": args.adapter,
         "qwen_4bit": not args.no_4bit,
         "top_k_total": args.top_k,
+        "max_new_tokens": args.max_new_tokens,
+        "repetition_penalty": args.repetition_penalty,
+        "no_repeat_ngram_size": args.no_repeat_ngram_size,
         "retrieval_queries": RETRIEVAL_QUERIES,
         "selection": "round-robin merge of the per-field hybrid rankings",
     }
@@ -536,6 +542,8 @@ def parse_args() -> argparse.Namespace:
                         help="For --split Train, run only the selected validation fold (0-4).")
     parser.add_argument("--limit", type=int, default=5,
                         help="Maximum articles to run; 0 means all selected articles. Default: 5 smoke-test articles.")
+    parser.add_argument("--only-pmcids", default=None,
+                        help="Comma-separated PMCID whitelist applied after split/fold selection (subset debugging).")
     parser.add_argument("--top-k", type=int, default=20,
                         help="Total unique passages sent to Qwen per article. Default: 20.")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
