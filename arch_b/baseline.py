@@ -487,6 +487,7 @@ def run(args: argparse.Namespace) -> None:
         "top_k_total": args.top_k,
         "context_mode": args.context_mode,
         "full_max_chars": args.full_max_chars,
+        "full_max_tokens": args.full_max_tokens,
         "max_new_tokens": args.max_new_tokens,
         "repetition_penalty": args.repetition_penalty,
         "no_repeat_ngram_size": args.no_repeat_ngram_size,
@@ -514,6 +515,13 @@ def run(args: argparse.Namespace) -> None:
             if retriever is None:
                 retrieved = []
                 user_prompt = build_user_prompt_full(article, args.full_max_chars)
+                if args.full_max_tokens:
+                    ids = qwen_tokenizer(user_prompt, add_special_tokens=False)["input_ids"]
+                    if len(ids) > args.full_max_tokens:
+                        user_prompt = (
+                            qwen_tokenizer.decode(ids[: args.full_max_tokens], skip_special_tokens=True)
+                            + "\n\n[TRUNCATED]"
+                        )
             else:
                 retrieved = retrieve_top_passages(
                     retriever=retriever,
@@ -591,6 +599,8 @@ def parse_args() -> argparse.Namespace:
                              "formatted like passages (whole-article context experiment).")
     parser.add_argument("--full-max-chars", type=int, default=90000,
                         help="In --context-mode full, truncate the prompt beyond this many characters.")
+    parser.add_argument("--full-max-tokens", type=int, default=0,
+                        help="In --context-mode full, truncate the user prompt to this many tokens (0 = off).")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
     parser.add_argument("--adapter", default=None,
                         help="Optional LoRA adapter directory (from arch_b/sft_train.py) to attach.")
