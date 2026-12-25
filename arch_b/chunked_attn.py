@@ -5,18 +5,29 @@ The default `sdpa` path materialises the full (L x L) score matrix: on a T4
 tokens OOM with the math kernel (torch builds without sm75 mem-efficient
 kernels reject SDPBackend.EFFICIENT_ATTENTION with "No available kernel").
 
-This implementation keeps exact attention math but processes queries in blocks
-of CHUNK tokens, so the biggest tensor is (heads x CHUNK x L) instead of
-(heads x L x L). Peak scores memory for L=20k, CHUNK=256, 12 heads, fp32:
+This keeps the stock implementation for everything that already fits
+(decode steps and prompts <= PLAIN_LIMIT) -- those paths use torch's
+`enable_gqa=True` and copy no KV -- and only blocks the queries for long
+prefills:
+
+    scores block = (heads x CHUNK x L) instead of (heads x L x L)
+
+Peak scores memory for L=20k, CHUNK=256, 12 heads, fp32:
 12 * 256 * 20000 * 4 B = 245 MB per block.
+
+Do NOT call repeat_kv unconditionally: during decode the stock path passes
+enable_gqa=True and copies nothing; repeating KV on every decode step costs
+~1 GB of copies per token at a 6k context (hours per article).
 """
 
 from __future__ import annotations
 
 import torch
 import torch.nn.functional as F
+from transformers.integrations.sdpa_attention import sdpa_attention_forward as _orig_sdpa
 
 CHUNK = 256
+PLAIN_LIMIT = 8192
 
 
 def _repeat_kv(x: torch.Tensor, n: int) -> torch.Tensor:
@@ -38,24 +49,17 @@ def chunked_sdpa_attention_forward(
     **kwargs,
 ):
     """Drop-in replacement for transformers' sdpa_attention_forward."""
+    if query.shape[2] <= PLAIN_LIMIT:
+        # decode steps and short prompts: stock path (enable_gqa, no KV copies)
+        return _orig_sdpa(module, query, key, value, attention_mask,
+                          dropout=dropout, scaling=scaling, is_causal=is_causal, **kwargs)
+
     n_rep = getattr(module, "num_key_value_groups", 1)
     key = _repeat_kv(key, n_rep)
     value = _repeat_kv(value, n_rep)
 
     b, h, lq, d = query.shape
     lk = key.shape[2]
-    causal_arg = is_causal if is_causal is not None else getattr(module, "is_causal", True)
-
-    small = lq <= CHUNK
-    if small or (attention_mask is None and not causal_arg):
-        out = F.scaled_dot_product_attention(
-            query, key, value,
-            attn_mask=attention_mask,
-            dropout_p=dropout,
-            scale=scaling,
-            is_causal=bool(causal_arg) if attention_mask is None else False,
-        )
-        return out.transpose(1, 2).contiguous(), None
 
     outs = []
     dev = query.device
@@ -84,10 +88,11 @@ def chunked_sdpa_attention_forward(
     return out.transpose(1, 2).contiguous(), None
 
 
-def install_chunked_sdpa(chunk: int = 256) -> None:
+def install_chunked_sdpa(chunk: int = 256, plain_limit: int = 8192) -> None:
     """Register the chunked implementation as the `sdpa` attention backend."""
-    global CHUNK
+    global CHUNK, PLAIN_LIMIT
     CHUNK = int(chunk)
+    PLAIN_LIMIT = int(plain_limit)
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
 
     ALL_ATTENTION_FUNCTIONS["sdpa"] = chunked_sdpa_attention_forward
