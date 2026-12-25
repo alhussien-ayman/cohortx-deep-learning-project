@@ -221,8 +221,39 @@ def load_qwen(model_name: str, four_bit: bool = True):
     return model, tokenizer
 
 
+def _make_generated_no_repeat_processor(prompt_length: int, ngram_size: int):
+    """Ban n-grams already seen in the *generated* part (not the prompt).
+
+    HF's built-in no_repeat_ngram_size inspects prompt+generation, which would
+    block quoting the retrieved passages. This variant only looks at tokens
+    produced after the prompt, which is where degeneration loops live.
+    """
+    from transformers import LogitsProcessor
+
+    class _GeneratedNoRepeatNGram(LogitsProcessor):
+        def __init__(self) -> None:
+            self.prompt_length = prompt_length
+            self.ngram_size = ngram_size
+
+        def __call__(self, input_ids, scores):
+            n = self.ngram_size
+            for b in range(input_ids.shape[0]):
+                seq = input_ids[b]
+                if seq.shape[0] < self.prompt_length + n:
+                    continue
+                gen = seq[self.prompt_length:]
+                prefix = gen[-(n - 1):].tolist()
+                for i in range(0, gen.shape[0] - n + 1):
+                    if gen[i:i + n - 1].tolist() == prefix:
+                        scores[b, int(gen[i + n - 1])] = -float("inf")
+            return scores
+
+    return _GeneratedNoRepeatNGram()
+
+
 def generate_qwen(model: Any, tokenizer: Any, user_prompt: str,
-                  max_new_tokens: int = 1024) -> str:
+                  max_new_tokens: int = 1024, repetition_penalty: float = 1.0,
+                  no_repeat_ngram_size: int = 0) -> str:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
@@ -236,11 +267,20 @@ def generate_qwen(model: Any, tokenizer: Any, user_prompt: str,
 
     model_device = model.get_input_embeddings().weight.device
     inputs = tokenizer(prompt, return_tensors="pt").to(model_device)
+    logits_processor = None
+    if no_repeat_ngram_size and no_repeat_ngram_size >= 2:
+        from transformers import LogitsProcessorList
+        logits_processor = LogitsProcessorList([
+            _make_generated_no_repeat_processor(int(inputs["input_ids"].shape[1]),
+                                                no_repeat_ngram_size)
+        ])
     with torch.inference_mode():
         output = model.generate(
             **inputs,
             max_new_tokens=max_new_tokens,
             do_sample=False,
+            repetition_penalty=repetition_penalty,
+            logits_processor=logits_processor,
             pad_token_id=tokenizer.pad_token_id,
             eos_token_id=tokenizer.eos_token_id,
         )
@@ -440,6 +480,8 @@ def run(args: argparse.Namespace) -> None:
                 qwen_tokenizer,
                 user_prompt,
                 max_new_tokens=args.max_new_tokens,
+                repetition_penalty=args.repetition_penalty,
+                no_repeat_ngram_size=args.no_repeat_ngram_size,
             )
 
             parse_error = None
@@ -501,6 +543,10 @@ def parse_args() -> argparse.Namespace:
                         help="Optional LoRA adapter directory (from arch_b/sft_train.py) to attach.")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     parser.add_argument("--max-new-tokens", type=int, default=1024)
+    parser.add_argument("--repetition-penalty", type=float, default=1.0,
+                        help="HF generate repetition_penalty; 1.0 disables (default).")
+    parser.add_argument("--no-repeat-ngram-size", type=int, default=0,
+                        help="HF generate no_repeat_ngram_size; 0 disables (default).")
     parser.add_argument("--no-4bit", action="store_true",
                         help="Load Qwen without 4-bit quantization; requires substantially more memory.")
     parser.add_argument("--output-dir", default="outputs/arch_b_baseline")

@@ -17,6 +17,41 @@ from pathlib import Path
 
 import torch
 
+from torch.utils.checkpoint import checkpoint
+
+
+def chunked_loss(model, input_ids, labels, chunk: int = 512):
+    """Completion-token cross-entropy without materialising the full logits.
+
+    Qwen's vocab is 151,936, so a 4k-token sequence would need a 2.5 GB fp32
+    logits tensor. Compute the transformer features, then lm_head + CE in
+    chunks of `chunk` tokens, checkpointed so backward recomputes one chunk.
+    """
+    import torch.nn.functional as F
+
+    base = model.base_model.model  # PeftModel(Qwen2ForCausalLM)
+    hidden = base.model(input_ids=input_ids, use_cache=False).last_hidden_state
+    shift_hidden = hidden[:, :-1, :]
+    shift_labels = labels[:, 1:]
+
+    total = 0.0
+    n_tok = 0
+    for s in range(0, shift_hidden.size(1), chunk):
+        hc = shift_hidden[:, s:s + chunk, :]
+        lc = shift_labels[:, s:s + chunk]
+        valid = int((lc != -100).sum())
+        if valid == 0:
+            continue
+
+        def _loss(hh, ll):
+            logits = base.lm_head(hh)
+            return F.cross_entropy(logits.float().reshape(-1, logits.size(-1)),
+                                   ll.reshape(-1), ignore_index=-100, reduction="sum")
+
+        total = total + checkpoint(_loss, hc, lc, use_reentrant=False)
+        n_tok += valid
+    return total / max(1, n_tok)
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
@@ -130,8 +165,7 @@ def main() -> None:
             input_ids = torch.tensor([ids], dtype=torch.long, device="cuda")
             labels_t = torch.tensor([labels], dtype=torch.long, device="cuda")
             with torch.autocast(device_type="cuda", dtype=torch.float16):
-                out = model(input_ids=input_ids, labels=labels_t)
-                loss = out.loss
+                loss = chunked_loss(model, input_ids, labels_t)
             scaler.scale(loss / args.accum).backward()
             losses.append(float(loss.item()))
             if (i + 1) % args.accum == 0 or (i + 1) == len(examples):
