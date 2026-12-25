@@ -2,20 +2,6 @@
 
 [pipeline.py](pipeline.py) exposes `predict(nxml_path)`. It fills `study_type`, `minimum_age` and `maximum_age`; conditions, sex and eligibility stay empty until their models are added.
 
-## Conditions and sex
-
-| Field | Method | Competition data | + 500 external | + 4,920 external |
-|---|---|---|---|---|
-| `conditions` (official score) | SciFive + Flan-T5, vote | **0.519** | 0.523 | 0.534 |
-| `sex` (accuracy) | Keyword rules | **92.8%** | - | - |
-| `sex` (accuracy) | TF-IDF model | 89.9% | 91.3% | 92.1% |
-
-- **Bold = final.** 5-fold scores on the 416 training articles.
-- Kaggle forbids external data, so those columns are experiments. 0.534 is the best of several votes, picked after seeing the scores.
-- Not connected to `pipeline.py` yet.
-
-Notebooks with outputs: [conditions](conditions/conditions_kaggle.ipynb), [conditions with external data](conditions/external_data_kaggle.ipynb), [sex](sex/sex_rules.ipynb).
-
 ## Study type and ages (final)
 
 After [preparing the data](../README.md#setup), run from the repo root:
