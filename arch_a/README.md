@@ -18,6 +18,16 @@ python -m unittest arch_a.test_pipeline arch_a.age.test_rules
 | `minimum_age` number overlap | Rules, then PubMedBERT | 0.738 | 0.729 |
 | `maximum_age` number overlap | Rules, then PubMedBERT | 0.643 | 0.620 |
 
+**Official scorer** ([evaluate_predictions.py](../arch_b/evaluate_predictions.py)) on fold 0, 84 articles that these models never saw:
+
+| Field | Final solution | PubMedBERT only, with external data | TF-IDF and rules only | Constant answer |
+|---|---|---|---|---|
+| `study_type` | **0.883** | 0.887 | 0.896 | 0.860 |
+| `minimum_age` | **0.738** | 0.738 | 0.738 | 0.702 |
+| `maximum_age` | **0.643** | 0.631 | 0.607 | 0.548 |
+| Mean of the three | **0.755** | 0.752 | 0.747 | 0.703 |
+
+- The official scorer gives a wrong `study_type` 0.62 instead of 0, so always answering `INTERVENTIONAL` already scores 0.860. Macro-F1 shows the difference between methods better.
 - PubMedBERT scores about the same as TF-IDF and the rules alone. All experiments are in [RESULTS.md](RESULTS.md).
 - Models are saved in `models/arch_a/`, which is not in git. Train them or copy the folder.
 - `--version both` also trains on external articles (`arm_c.zip`, not in git). **Kaggle forbids external data, so do not submit its predictions.**
