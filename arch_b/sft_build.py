@@ -123,6 +123,9 @@ def parse_args() -> argparse.Namespace:
                    help="Training folds to include (fold 0 is the validation fold).")
     p.add_argument("--top-k", type=int, default=20)
     p.add_argument("--out", default=str(OUT_PATH))
+    p.add_argument("--oversample-sex-factor", type=int, default=1,
+                   help="Repeat each record whose target sex is MALE/FEMALE this many times "
+                        "(class balancing for the collapsed sex predictions).")
     p.add_argument("--device", default="cuda")
     return p.parse_args()
 
@@ -159,8 +162,14 @@ def main() -> None:
                     ],
                     "target": gold_to_target(labels[pmcid]),
                 }
-                fout.write(json.dumps(record, ensure_ascii=False) + "\n")
-                written += 1
+                target_obj = json.loads(record["target"])
+                copies = 1
+                if (args.oversample_sex_factor > 1
+                        and str(target_obj.get("sex", "")).upper() in ("MALE", "FEMALE")):
+                    copies = args.oversample_sex_factor
+                for _ in range(copies):
+                    fout.write(json.dumps(record, ensure_ascii=False) + "\n")
+                written += copies
                 if i % 20 == 0:
                     print(f"  fold {fold}: {i}/{len(pmcids)}", flush=True)
             del retriever
