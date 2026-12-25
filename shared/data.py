@@ -19,12 +19,13 @@ from shared.schema import Article, Passage, Sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
-XLSX_PATH = DATA_DIR / "Task_1.xlsx"
-NXML_DIR = DATA_DIR / "PMC_NXML_Archives"
-ARTICLES_PATH = DATA_DIR / "articles.jsonl"
-SENTENCES_PATH = DATA_DIR / "sentences.jsonl"
-PASSAGES_PATH = DATA_DIR / "passages.jsonl"
-FOLDS_PATH = DATA_DIR / "folds.json"
+ORIGINAL_DIR = DATA_DIR / "original"
+XLSX_PATH = ORIGINAL_DIR / "Task_1.xlsx"
+NXML_DIR = ORIGINAL_DIR / "PMC_NXML_Archives"
+ARTICLES_PATH = ORIGINAL_DIR / "articles.jsonl"
+SENTENCES_PATH = ORIGINAL_DIR / "sentences.jsonl"
+PASSAGES_PATH = ORIGINAL_DIR / "passages.jsonl"
+FOLDS_PATH = ORIGINAL_DIR / "folds.json"
 
 
 def nxml_path(pmcid: str) -> Path:
@@ -58,8 +59,15 @@ def read_jsonl(path: Path) -> Iterator[dict]:
 # --------------------------------------------------------------------------- #
 # Prepared data (created by scripts/prepare_data.py)
 # --------------------------------------------------------------------------- #
-def load_articles() -> dict[str, Article]:
-    return {d["pmcid"]: Article.from_dict(d) for d in read_jsonl(ARTICLES_PATH)}
+def load_articles(path: Path | None = None) -> dict[str, Article]:
+    """Load prepared articles by PMCID, defaulting to the original CohortX data."""
+    articles = {}
+    for record in read_jsonl(path or ARTICLES_PATH):
+        article = Article.from_dict(record)
+        if article.pmcid in articles:
+            raise ValueError(f"Duplicate PMCID {article.pmcid} in {path or ARTICLES_PATH}")
+        articles[article.pmcid] = article
+    return articles
 
 
 def load_sentences() -> dict[str, list[Sentence]]:

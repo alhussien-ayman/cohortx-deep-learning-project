@@ -1,30 +1,35 @@
-# Data and generated files (download with scripts/download_data.py)
-data/*
-!data/folds.json
+# Shared data and saved checkpoints
+/data/*
+!/data/original/
+/data/original/*
+!/data/original/folds.json
+/models/
 
-# Model weights / caches
-models/
+# Local eligibility data and run outputs
+/arch_a/eligibility/data/files/
+/arch_a/eligibility/exports/
+/arch_a/eligibility/raft/runs/
 *.pt
 *.bin
 *.safetensors
 *.npy
 *.npz
 
-# Python
+# Python and notebooks
 __pycache__/
 *.pyc
 .venv/
 venv/
-.env
-
-# Notebooks
 .ipynb_checkpoints/
+/notebooks/
 
 # Secrets
+.env
 kaggle.json
 
-# OS / editors
+# OS and editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+tests

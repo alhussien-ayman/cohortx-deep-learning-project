@@ -4,7 +4,7 @@ Usage (from the repo root):
     python scripts/prepare_data.py            # parse, segment, BM25 stats, folds
     python scripts/prepare_data.py --embed    # also pre-compute MedCPT embeddings (slow on CPU)
 
-Creates in data/:
+Creates in data/original/:
     articles.jsonl     one parsed Article per line
     sentences.jsonl    every sentence with its location
     passages.jsonl     overlapping 1-3 sentence passages
