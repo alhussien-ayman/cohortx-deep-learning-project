@@ -15,7 +15,7 @@ What we drop:
 
 Usage:
     from shared.parse import parse_nxml
-    article = parse_nxml("data/PMC_NXML_Archives/PMC10011737.nxml")
+    article = parse_nxml("data/original/PMC_NXML_Archives/PMC10011737.nxml")
 """
 from __future__ import annotations
 

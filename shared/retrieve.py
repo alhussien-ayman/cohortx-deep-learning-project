@@ -17,7 +17,7 @@ architectures call the same function, so they see the same passages.
 
 Usage:
     from shared.retrieve import Retriever
-    retriever = Retriever.load()                     # BM25 statistics from data/
+    retriever = Retriever.load()                     # BM25 statistics from data/original/
     top = retriever.retrieve(passages, field="eligibility", k=20)
     for r in top: print(r.score, r.passage.section_type, r.passage.text)
 """
@@ -33,11 +33,11 @@ from typing import Iterable, Optional
 
 import numpy as np
 
+from shared.data import ORIGINAL_DIR
 from shared.schema import Passage, RetrievedPassage
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
-BM25_STATS_PATH = DATA_DIR / "bm25_stats.json"
-EMBED_CACHE_DIR = DATA_DIR / "cache" / "medcpt"
+BM25_STATS_PATH = ORIGINAL_DIR / "bm25_stats.json"
+EMBED_CACHE_DIR = ORIGINAL_DIR / "cache" / "medcpt"
 
 QUERY_ENCODER = "ncbi/MedCPT-Query-Encoder"
 ARTICLE_ENCODER = "ncbi/MedCPT-Article-Encoder"
@@ -151,6 +151,9 @@ class BM25:
 # MedCPT dense encoders (loaded lazily, embeddings cached per article)
 # --------------------------------------------------------------------------- #
 class MedCPT:
+    # External datasets can keep their embeddings beside their own articles.
+    cache_dir: Path | None = None
+
     def __init__(self, device: Optional[str] = None, batch_size: int = 32):
         import torch
         from transformers import AutoModel, AutoTokenizer
@@ -191,7 +194,7 @@ class MedCPT:
                     self.a_tok.name_or_path, ARTICLE_MAX_TOKENS, "cls",
                     [self.passage_pair(p) for p in passages]]
         digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
-        return EMBED_CACHE_DIR / f"{passages[0].pmcid}-{digest}.npy"
+        return (self.cache_dir or EMBED_CACHE_DIR) / f"{passages[0].pmcid}-{digest}.npy"
 
     def passage_embeddings(self, passages: list[Passage], use_cache: bool = True) -> np.ndarray:
         """Return embeddings in the order requested, ignoring legacy PMCID-only caches."""

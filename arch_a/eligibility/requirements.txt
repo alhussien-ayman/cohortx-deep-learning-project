@@ -1,4 +1,4 @@
--r ../requirements.txt
+-r ../../requirements.txt
 matplotlib>=3.7
 nltk>=3.9
 spacy==3.8.11

@@ -23,7 +23,7 @@ _VERB_STOP = set(
 )
 
 
-def _sections(text: str) -> tuple[str, str]:
+def split_criteria(text: str) -> tuple[str, str]:
     """Combine repeated sections. Unheaded text counts as inclusion."""
     text = text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n")
     parts = {"inclusion": [], "exclusion": []}
@@ -153,5 +153,5 @@ class EligibilityScorer:
 
     def score(self, prediction: str, reference: str) -> float:
         """Average inclusion and exclusion scores, including missing sections."""
-        pairs = zip(_sections(prediction), _sections(reference))
+        pairs = zip(split_criteria(prediction), split_criteria(reference))
         return sum(self._score_section(pred, ref) for pred, ref in pairs) / 2

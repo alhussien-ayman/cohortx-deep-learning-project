@@ -1,4 +1,4 @@
-"""Download the CohortX Task 1 competition data from Kaggle into data/.
+"""Download the CohortX Task 1 competition data from Kaggle into data/original/.
 
 Before running:
   1. Accept the competition rules on
@@ -10,8 +10,8 @@ Usage (from the repo root):
     python scripts/download_data.py
 
 Result:
-    data/Task_1.xlsx
-    data/PMC_NXML_Archives/PMC*.nxml
+    data/original/Task_1.xlsx
+    data/original/PMC_NXML_Archives/PMC*.nxml
 """
 import subprocess
 import sys
@@ -19,11 +19,11 @@ import zipfile
 from pathlib import Path
 
 COMPETITION = "cohort-x-task-1"
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "original"
 
 
 def main() -> None:
-    DATA_DIR.mkdir(exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     if (DATA_DIR / "Task_1.xlsx").exists() and (DATA_DIR / "PMC_NXML_Archives").exists():
         print(f"Data already present in {DATA_DIR}, nothing to do.")
         return
