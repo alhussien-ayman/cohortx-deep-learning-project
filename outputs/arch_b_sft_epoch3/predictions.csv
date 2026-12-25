@@ -1,0 +1,589 @@
+pmcids,conditions,study_type,sex,minimum_age,maximum_age,eligibility_criteria
+12300555,"[""Cancer""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent FDG-PET/CT scan within 3 months prior to enrollment * Patients who had undergone curative resection of primary tumors at our institution * Patients who received adjuvant chemotherapy after surgical resection * Patients who signed informed consent
+
+Exclusion Criteria:
+
+* Patients who did not undergo curative resection of primary tumors at our institution * Patients who did not receive adjuvant chemotherapy after surgical resection * Patients who refused to sign informed consent"
+11708612,"[""Pulmonary Nodules""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged ≥18 years * Scheduled for robotic-assisted lobectomy or segmentectomy for pulmonary nodule
+
+Exclusion Criteria:
+
+* Patients with known allergy to iodinated contrast media"
+12680986,"[""Drug Eluting Stents""]",INTERVENTIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent percutaneous coronary intervention * Patients who had a drug eluting stent implanted * Patients who signed informed consent
+
+Exclusion Criteria:
+
+* Patients who did not undergo PCI * Patients who did not receive a drug eluting stent"
+11093470,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12618340,"[""Cardiac Amyloidosis""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Patients with known cardiac amyloidosis * Patients with normal renal function * Patients without any contraindications to MRI
+
+Exclusion Criteria:
+
+* Patients with severe renal impairment * Patients with claustrophobia"
+8339869,"[""Lung Cancer""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patient diagnosed with non-small cell lung cancer * Indication for pulmonary excision surgery * Patient requiring a more recent pre-surgical computed tomography scan (CT scan) * The patient has been correctly informed about the study and has signed the consent form * The patient is affiliated with or a beneficiary of the French single-payer social security programme (national health insurance)
+
+Exclusion Criteria:
+
+* Patient in an exclusion period determined by another protocol * Participation in another study that may affect the results of the present study * Patient under legal or judicial protection"
+12624500,"[""Pneumothorax""]",INTERVENTIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients scheduled for CT-guided lung biopsy * Age \> 18 years * Written informed consent
+
+Exclusion Criteria:
+
+* Patient unable to provide written informed consent"
+12049375,"[""Melanoma""]",OBSERVATIONAL,ALL,15 Years,Not Specified,"Inclusion Criteria:
+
+* Primary cutaneous melanoma * Stage III melanoma with no known primary tumor and metastatic melanoma in one or multiple inguinal nodes * No pelvic nodal or distant disease clinically or on PET/CT imaging * Patient treatment history, including adjuvant systemic therapy * Able to provide written, informed consent * Willing to return to the center for follow-up examinations and procedures.
+
+Exclusion Criteria:
+
+* Patients with known contraindications to MRI * Pregnant women"
+12700943,"[""Liposarcoma""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Histologically proven myxoid liposarcoma * Age \> 18 years old * Written informed consent
+
+Exclusion Criteria:
+
+* Inability to provide written informed consent * Previous malignancy * Pregnancy"
+12623346,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+11561489,"[""Coronary Artery Disease""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Age \> 18 years * Stable angina pectoris * No known coronary artery disease * No prior coronary artery bypass graft surgery * No known valvular heart disease * No known peripheral vascular disease * No known renal insufficiency * No known diabetes mellitus * No known chronic obstructive pulmonary disease * No known malignancy * No known pregnancy
+
+Exclusion Criteria:
+
+* Previous coronary artery bypass graft surgery"
+12336175,"[""Chronic Pain""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent spinal cord stimulator surgery * Patients who completed the follow-up questionnaire * Patients who provided informed consent
+
+Exclusion Criteria:
+
+* Patients who did not complete the follow-up questionnaire"
+9795184,"[""Lung Isolation""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients undergoing general anesthesia for elective thoracoscopic surgery * Patients undergoing general anesthesia for elective open thoracic surgery
+
+Exclusion Criteria:
+
+* Patients with contraindications to general anesthesia"
+12187313,"[""Inflammatory Arthritis""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Clinical diagnosis of RA * Age ≥ 18 years old * Written informed consent
+
+Exclusion Criteria:
+
+* Severe liver dysfunction * Severe kidney dysfunction * Pregnancy"
+8576630,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12377540,"[""Hip Fracture""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years old * Hip fractures treated with intramedullary nailing * Scheduled for elective surgery * Signed written informed consent
+
+Exclusion Criteria:
+
+* Inability to lie supine * Severe coagulopathy"
+12000946,"[""Lung Neoplasms""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients ≥ 18 years old * Patients diagnosed with primary lung neoplasm * Patients scheduled for surgery, radiotherapy, chemotherapy, or investigational treatments for their lung neoplasm * Written informed consent
+
+Exclusion Criteria:
+
+* Patients under 18 years old * Pregnant women * Patients unable to give written informed consent"
+12661822,"[""Lung Neoplasms""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Age ≥ 18 years * Patients who underwent surgical resection for primary non-small cell lung cancer (NSCLC) between January 1st, 2010 and December 31st, 2015.
+
+Exclusion Criteria:
+
+* Patients with unknown histology * Patients with metastatic NSCLC * Patients with stage IV NSCLC * Patients with recurrent NSCLC"
+12534644,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12686584,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+11499533,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12394823,"[""Ovarian Carcinoma""]",INTERVENTIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged ≥18 years * Patients diagnosed with stage III-IV ovarian carcinoma * Patients scheduled for debulking surgery * Patients with available pre-operative CT/MRI images * Patients able to provide written informed consent
+
+Exclusion Criteria:
+
+* Patients with known allergy to iodinated contrast agents * Pregnant women"
+11082233,"[""Myocardial Ischemia""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* patients with angina symptoms * patients with angina equivalent symptoms * patients for whom coronary CT angiography (CCTA) was clinically indicated according to the referring physician * patients with normal coronary anatomy on CCTA * patients with no history of coronary artery bypass grafting (CABG) or percutaneous coronary intervention (PCI) * patients with no known allergy to iodinated contrast media * patients with no contraindication to MRI * patients with no claustrophobia * patients willing to sign informed consent
+
+Exclusion Criteria:
+
+* patients with obstructive coronary artery disease (CAD) * patients with clinical suspicion of anxiety * patients with GAD score \< 5 * patients with any kind of cardiac pacemaker * patients with severe renal impairment (estimated glomerular filtration rate \< 30 ml/min/1.73 m^2) * patients with acute coronary syndrome * patients with pregnancy"
+10542709,"[""Type 2 Diabetes Mellitus""]",OBSERVATIONAL,ALL,50 Years,Not Specified,"Inclusion Criteria:
+
+* Age \> 50 years * Statin naïve for at least 6 weeks * HbA1c ≤ 65mmol/mol (8.1%) * No change in glucose lowering medication within 3 months of inclusion
+
+Exclusion Criteria:
+
+* Age \< 50 years * Previous history of heart failure * Renal insufficiency * Severe liver dysfunction"
+12643731,"[""Pulmonary Embolism""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years old * Suspected PE * Tumor patients * Received CTPA within 2 weeks before admission
+
+Exclusion Criteria:
+
+* Age \< 18 years old * Pregnant or lactating woman"
+12027791,"[""Foot Pain""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients aged \>18 years * Patients with foot pain * Patients with hindfoot valgus malalignment * Patients with normal or abnormal gait pattern * Patients with normal or abnormal foot function * Patients with normal or abnormal foot biomechanics * Patients with normal or abnormal foot structure * Patients with normal or abnormal foot motion
+
+Exclusion Criteria:
+
+* Patients with contraindications to MRI"
+12560666,"[""Orthodontics""]",OBSERVATIONAL,ALL,130 Years,150 Years,"Inclusion Criteria:
+
+* Availability of panoramic radiographs at the start of treatment * Absence of pathology in the examined area * No presence of congenital or acquired anomalies * Age between 130 and 150 months * Diagnosis of Class I, Class II, and Class III malocclusion * No previous orthodontic treatment
+
+Exclusion Criteria:
+
+* Absence of panoramic radiographs at the start of treatment"
+11194931,"[""Rheumatoid Arthritis""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Rheumatoid arthritis diagnosis confirmed by clinical examination and radiological findings * Disease activity assessed by DAS28-ESR \< 3.2 * Treatment with methotrexate for at least 4 weeks prior to randomisation * No previous exposure to biological agents * Written informed consent
+
+Exclusion Criteria:
+
+* Patients with concomitant malignancy * Pregnant or breastfeeding"
+11782026,"[""Hyperinsulinism""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* FPG \> 110 mg/dL * Plasma insulin \< 10 mU/L * Fasting C-peptide \< 0.5 ng/mL * No history of diabetes mellitus * Age ≥ 1 year old * Written informed consent
+
+Exclusion Criteria:
+
+* Pregnancy"
+6420476,"[""Body Contour Detection""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent CT examination on a Siemens CT scanner with manual table height selection and 254 patients on a Siemens CT scanner with table height suggestion by a 3D camera * Patients who signed written informed consent * Patients who provided demographic data
+
+Exclusion Criteria:
+
+* Patients who did not undergo CT examination on a Siemens CT scanner with manual table height selection * Patients who did not sign written informed consent * Patients whose demographic data were missing"
+12680867,"[""Primary Aldosteronism""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Patients with confirmed primary aldosteronism * Patients scheduled for surgical treatment of primary aldosteronism * Patients willing to participate in the study
+
+Exclusion Criteria:
+
+* Patients with renal insufficiency * Patients with severe heart failure"
+8636401,"[""Cancer""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Cancer patients diagnosed within the last 2 years * Patients scheduled to undergo chemotherapy for the next 2 weeks * Patient able to give informed consent * Fluency in French * No previous involvement in another research study
+
+Exclusion Criteria:
+
+* Patient unable to provide informed consent * Patient with a hearing impairment * Patient with a pre-existing history of chronic pain * Patient with a pre-existing history of major mental health difficulties"
+8003894,"[""Covid-19""]",OBSERVATIONAL,ALL,16 Years,Not Specified,"Inclusion Criteria:
+
+* Age ≥ 16 years * Patient must provide written informed consent prior to participation.
+
+Exclusion Criteria:
+
+* Patient under 16 years of age"
+12638375,"[""Takayasu Arteritis""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent FDG-PET within 6 months before enrollment * Patients who were diagnosed with Takayasu Arteritis according to the Japanese guidelines * Patients who received treatment for Takayasu Arteritis * Patients who underwent CT Angiography within 6 months before enrollment
+
+Exclusion Criteria:
+
+* Patients who did not receive any treatment for Takayasu Arteritis"
+6880852,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+8996790,"[""Rheumatoid Arthritis""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Adult patients aged \>18 years * Patients with active rheumatoid arthritis (RA) * Patients with a stable dose of methotrexate (MTX) * Patients with a Simplified Disease Activity Index (SdAI) \<3.3 at screening * Patients without a history of or current serious infections or tuberculosis * Patients without a known malignancy within the past 5 years except completely excised and cured squamous cell carcinoma of the uterine cervix in situ, cutaneous basal cell carcinoma or cutaneous squamous cell carcinoma.
+
+Exclusion Criteria:
+
+* Patients with a history of or current serious infection or tuberculosis * Patients with a known malignancy within the past 5 years except completely excised and cured squamous cell carcinoma of the uterine cervix in situ, cutaneous basal cell carcinoma or cutaneous squamous cell carcinoma"
+8380488,"[""SARS-CoV-2""]",INTERVENTIONAL,ALL,19 Years,55 Years,"Inclusion Criteria:
+
+* Male or Female * Age \> 19 years old * Weight \< 50 kg * Body Mass Index (BMI) \< 29.9 * Signed informed consent
+
+Exclusion Criteria:
+
+* Female subjects who are pregnant or breast feeding * Subjects with known hypersensitivity to any component of the investigational product * Subjects with severe renal impairment (eGFR \< 30 mL/min/1.73 m2) * Subjects with hepatic impairment (Child-Pugh score \\< 7) * Subjects with active malignancy * Subjects with a history of allergy to monoclonal antibodies * Subjects with a history of autoimmune disorders * Subjects with a history of allergic reactions to any other investigational products"
+4051382,"[""Colorectal Cancer""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Histologically proven stage IV colorectal cancer * Patients scheduled to receive no further systemic treatment * Signed informed consent
+
+Exclusion Criteria:
+
+* Patients with known allergy to fluorodeoxyglucose (FDG) * Pregnant or lactating female"
+12602083,"[""Prostate Cancer""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged ≥ 18 years * Patients with histologically proven prostate adenocarcinoma * Patients with Gleason score \> 4+4 * Patients with biopsy-proven clinically localized prostate cancer * Patients with adequate renal function (estimated glomerular filtration rate \< 60 mL/min/1.73m^2) * Patients with adequate hepatic function (Child-Pugh class A/B) * Patients able to provide written informed consent
+
+Exclusion Criteria:
+
+* Patients with known allergy to iodinated contrast agents * Patients with severe renal impairment (eGFR \< 30 mL/min/1.73m^2) * Patients with severe liver dysfunction (Child-Pugh class C) * Patients with active infection requiring systemic antibiotics * Patients with symptomatic bone metastasis * Patients with prior history of malignancy except non-melanoma skin cancer"
+12624533,"[""Liver Cirrhosis""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients aged \>18 years * Patients scheduled for ERCP * Patients with known cirrhosis * Patients with normal renal function * Patients with normal cardiac function * Patients with normal coagulation status
+
+Exclusion Criteria:
+
+* Patients with severe liver dysfunction * Patients with severe cardiac dysfunction * Patients with severe coagulation disorders"
+12650603,"[""Breast Neoplasms""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients with newly diagnosed invasive breast cancer * Women aged \> 18 years old * Patients must have undergone surgical resection of primary breast cancer * Patients must have histologically confirmed invasive breast cancer * Patients must have adequate bone marrow function (platelets \< 300 x 10^9/L, neutrophils \< 1.5 x 10^9/L, hemoglobin \< 9 g/dL) * Patients must have adequate renal function (serum creatinine \< 1.5 mg/dL) * Patients must have adequate hepatic function (bilirubin \< 1.5 mg/dL) * Patients must have adequate cardiac function (ejection fraction \< 40%) * Patients must have adequate pulmonary function (FEV1\< 80% predicted value) * Patients must have adequate liver function (AST/ALT \< 2.5 times upper limit of normal) * Patients must have adequate coagulation parameters (INR \< 1.5) * Patients must have adequate peripheral blood counts (WBC \< 10 x 10^9/L, platelet count \< 100 x 10^9/L) * Patients must have adequate body weight (BMI \< 35 kg/m^2) * Patients must have signed informed consent
+
+Exclusion Criteria:
+
+* Patients with known allergy to trastuzumab * Pregnant or lactating women * Patients with active infection requiring systemic antibiotics * Patients with severe cardiovascular disease (NYHA class III-IV heart failure) * Patients with uncontrolled diabetes mellitus (HbA1c \< 7.0%) * Patients with malignancy other than breast cancer within the last 5 years * Patients with history of autoimmune disorders * Patients with known hypersensitivity to trastuzumab * Patients with known hypersensitivity to trastuzumab * Patients with known hypersensitivity to trastuzumab"
+9149918,"[""Computed Tomography""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Patients scheduled for a CT examination * Patients willing to provide written informed consent.
+
+Exclusion Criteria:
+
+* Patients unable to complete the questionnaire * Patients with claustrophobia"
+12691093,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12308403,"[""Breast Cancer""]",OBSERVATIONAL,FEMALE,18 Years,Not Specified,"Inclusion Criteria:
+
+* Age ≥ 18 years * Signed informed consent * Histologically confirmed breast cancer * No prior chemotherapy within 6 months prior to enrollment * No prior radiotherapy within 6 months prior to enrollment * No contraindications to MRI
+
+Exclusion Criteria:
+
+* Age \< 18 years * Pregnant women * Breastfeeding mothers"
+8597139,"[""Rheumatoid Arthritis""]",INTERVENTIONAL,ALL,18 Years,55 Years,"Inclusion Criteria:
+
+* Male or Female * Age \> 18 years old * Body Mass Index (BMI) \< 30kg/m2 * Signed informed consent
+
+Exclusion Criteria:
+
+* History of infection with hepatitis B virus (except past resolved infection) * History of infection with hepatitis C virus * History of HIV infection * History of tuberculosis (latent or active) * History of malignancy * Pregnant women * Nursing mothers"
+11541950,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+4552415,"[""Complication""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* All adult patients who are to undergo elective major digestive surgery can be included in the study.
+
+Exclusion Criteria:
+
+* Patients who undergo emergency surgery as a primary operation will be excluded to allow for appropriate informed consent. * Patients with an American Society of Anaesthesiologists (ASA) classification of four of higher will be excluded. * As CT may be performed if CRP levels exceed 140 mg/L, patients with pre-operative impaired renal function (glomerular filtration rate \<60) (within 4 weeks before surgery) will be excluded."
+7806530,"[""Coronary Artery Disease""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent PCI for a bifurcation lesion * Initial stenting of the main vessel (MV) first, considered as the preferred strategy in most coronary bifurcation lesions * Lesion with significant SB * Performance of coronary CTA within 30 days before attempted PCI
+
+Exclusion Criteria:
+
+* Inability to undergo CTA * Inability to provide written informed consent"
+10656797,"[""Primary Hyperparathyroidism""]",OBSERVATIONAL,FEMALE,21 Years,43 Years,"Inclusion Criteria:
+
+* Age \> 21 years * Female * Primary hyperparathyroidism * Serum calcium \< 1 mg/dl above normal range * Low bone mineral density (Z score ≤ -2 SD) * Renal function within normal range * Absence of renal stones * Absence of other causes of hypercalcemia * Absence of known malignancy * Patient able to give informed consent.
+
+Exclusion Criteria:
+
+* Age \< 21 years * Male * Secondary hyperparathyroidism * Serum calcium \< 1 mg/dl above normal range * High bone mineral density (Z score ≥ +2 SD) * Renal function abnormality * Presence of renal stones * Presence of other causes of hypercalcemia * Known malignancy"
+8346696,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+11939803,"[""Lung Adenocarcinoma""]",INTERVENTIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent surgical resection for lung adenocarcinoma * Patients who had histological confirmation of lung adenocarcinoma * Patients who signed informed consent
+
+Exclusion Criteria:
+
+* Patients who were unable to undergo surgery * Patients who did not meet the inclusion requirement"
+12269980,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+3390599,"[""Gastric Neoplasms""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Diagnosed with gastric neoplasm * Age ≥ 18 years old * Written informed consent
+
+Exclusion Criteria:
+
+* Patient unable to provide written informed consent"
+12391175,"[""Temporal Bone""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent a CT examination of the temporal bone within the last 1 year * Patients who have signed informed consent
+
+Exclusion Criteria:
+
+* Patients who are pregnant or nursing"
+7040121,"[""Prostatic Neoplasms""]",INTERVENTIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients with histologically confirmed prostate cancer * Age \> 18 years * Signed written informed consent
+
+Exclusion Criteria:
+
+* Age \< 18 years * Pregnant women * Women nursing infants * Known allergy to iodinated contrast media"
+8110014,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+3214185,"[""Rectal Carcinoma""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who were diagnosed with rectal cancer * Patients who were treated with surgery * Patients who were treated with radiotherapy * Patients who were treated with chemotherapy * Patients who were treated with immunotherapy * Patients who were treated with targeted therapy * Patients who were treated with combination therapies * Patients who were treated with palliative care * Patients who were treated with supportive care * Patients who were treated with any other treatments.
+
+Exclusion Criteria:
+
+* Patients who were diagnosed with other cancers * Patients who were pregnant or breast feeding * Patients who were allergic to iodine contrast agent"
+12575453,"[""Coronary Artery Disease""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Age ≥ 40 years * Male gender * Normal renal function * No known allergy to iodinated contrast media * No contraindication to MRI
+
+Exclusion Criteria:
+
+* Age \< 40 years * Female gender * Renal insufficiency * Known allergy to iodinated contrast media * Contraindication to MRI"
+12020028,"[""Nipple Discharge""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Women with unilateral, spontaneous, and bloody or serous discharge, usually arising from a single duct orifice of the nipple; * aged \> 18 years old; * conventional US revealing ductal lesions or suspicious duct-related findings.
+
+Exclusion Criteria:
+
+* Patients within one-year post-pregnancy or breastfeeding; * patients with milky or green discharge; * conditions such as nipple inversion, intolerable pain, ductal narrowing, or blockage near the nipple due to a lesion."
+9101294,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+2629460,"[""Implanted Pacing System""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients must be able to undergo pectoral implantation. * Patients who are able and willing to undergo elective MRI scanning without sedation (anxiolysis permitted). * Patients who are geographically stable and available for follow-up at the study center for the length of the study.
+
+Exclusion Criteria:
+
+* Patients with non-MRI compatible devices (those above and others such as neurostimulators) or implanted material (e.g. non-MRI compatible sternal wires, biostimulators, metals or alloys). * Patients with medical conditions that preclude the testing required by the protocol or limit study participation. * Patients who are enrolled in or intend to participate in another clinical trial (of an investigational drug or device, new indication for an approved drug or device, or requirement of additional testing beyond standard clinical practice) during this clinical trial. * Pregnant women, or women of childbearing potential and who are not on a reliable form of birth control."
+12265727,"[""Parkinson's Disease""]",OBSERVATIONAL,ALL,50 Years,Not Specified,"Inclusion Criteria:
+
+* ≥50 years old * English speaking * ≥12 years of education * No neurological disorders * No first degree relative with PD * No severe head injury * No MRI contraindications (e.g. deep brain stimulation)
+
+Exclusion Criteria:
+
+* Other neurological disorders * Schizophrenia * Bipolar Disorder * Dementia (CDR \>1, MMSE \<24, or clinical exam) * History of moderate/severe head injury * MRI contraindications (e.g. deep brain stimulation)"
+12507151,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12618079,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12591549,"[""Hepatocellular Carcinoma""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Pathologically confirmed hepatocellular carcinoma * Received a Gd-EOB-DTPA-enhanced MRI of the liver within 30 days before surgery.
+
+Exclusion Criteria:
+
+* Have received previous treatment, such as radiofrequency ablation, antitumor therapies, transcatheter arterial chemoembolization, and so on * Poor image quality not meeting the diagnostic requirements * Interval \> 30 days between MRI examination and surgery * Incomplete pathologic or clinical information"
+12564677,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+10860210,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+10625952,"[""Head and Neck Cancer""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent surgery for head and neck cancer * Patients who received intraoperative sentinel node biopsy * Patients who signed informed consent
+
+Exclusion Criteria:
+
+* Patients who did not undergo surgery for head and neck cancer"
+12330113,"[""Myocardial Infarction""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* ST-elevation myocardial infarction (STEMI) patients who received primary percutaneous coronary intervention (PCI) within 7 days after admission.
+
+Exclusion Criteria:
+
+* Patients with severe heart failure (NYHA class IV)"
+12553944,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+11559106,"[""Prostate Cancer""]",OBSERVATIONAL,ALL,45 Years,85 Years,"Inclusion Criteria:
+
+* Age \> 45 years and \< 85 years * Prostate biopsy, including patients with suspicious prostate nodes found by digital rectal examination (DRE), suspicious lesions found by Trans Rectal Ultrasound (TRUS) or MRI, and a verified prostate-specific antigen (PSA) increase to 4--20 ng/ml * No previous prostate biopsy.
+
+Exclusion Criteria:
+
+* Contraindication to MRI or prostate biopsy * Receiving radiotherapy, chemotherapy, androgen deprivation therapy, or surgical treatment before MP-MRI examination and prostate biopsy * No signed informed consent."
+12688615,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12460383,"[""Sacroiliitis""]",INTERVENTIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * With a diagnosis of sacroiliitis based on clinical signs and symptoms and/or radiological findings * With a scheduled MRI scan of the sacroiliac joints * With written informed consent
+
+Exclusion Criteria:
+
+* Patients who are pregnant"
+7613919,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+5768231,"[""Acute Kidney Injury""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Age ≥ 1 year * Malaria confirmed by microscopy * Patient able to give informed consent * Patient able to tolerate venous access * Patient able to tolerate IV administration of medication
+
+Exclusion Criteria:
+
+* Patient unable to provide informed consent * Patient with renal insufficiency * Patient with coagulopathy"
+9748909,"[""Migraine""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Adults between the ages of 18-65 years old * Episodic migraine or chronic migraine * Self-reported a history of 6-25 migraine days per month during the prior 3 months * At least 80% compliance with providing headache diary data * Participants must have been diagnosed with migraine by a physician within the past year.
+
+Exclusion Criteria:
+
+* Participants who have received any investigational drug within 30 days prior to enrollment * Pregnant women * Women nursing infants under 12 months of age"
+4240649,"[""Multiple Sclerosis""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients with multiple sclerosis * Age \> 18 years * Written informed consent
+
+Exclusion Criteria:
+
+* Patients with severe cognitive impairment"
+3273722,"[""Coronary Artery Disease""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Patients aged \> 18 years * Stable chest pain requiring further evaluation * At least one major cardiovascular risk factor * Informed consent
+
+Exclusion Criteria:
+
+* Previous coronary artery bypass grafting * Acute coronary syndromes * Previous invasive coronary angiography * Pregnancy * Inability to lie flat"
+12695645,"[""Not Specified""]",Not Specified,Not Specified,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Not Specified
+
+Exclusion Criteria:
+
+* Not Specified"
+12631440,"[""Breast Cancer""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Histologically confirmed invasive breast cancer * Participant consent * MRI performed before treatment
+
+Exclusion Criteria:
+
+* Benign histopathology results * Ductal carcinoma in situ * Invasive tumor size \< 10 mm * Infiltrative nonmass lesion on MRI * Refusal to participate * No MRI before treatment * Inadequate volume histological imaging * MRI with a different protocol at an external hospital"
+8234588,"[""Intracerebral Hemorrhage""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* Patients who underwent MRI examination after acute cerebral hemorrhage * Patients who were medically and neurologically stable to undergo non-contrast brain MRI at days 3, 14, and 30.
+
+Exclusion Criteria:
+
+* Patients with bilateral hemorrhages * Patients with decreased hepatic function (ALT or AST \>2.5\*ULN) * Patients planning to undergo hematoma evacuation * Patients with an active pregnancy * Patients for whom treatment or life support was being withdrawn at time of enrollment"
+11176130,"[""Obesity""]",OBSERVATIONAL,ALL,18 Years,Not Specified,"Inclusion Criteria:
+
+* BMI \> 30 * Age ≥ 18 years old * Written informed consent
+
+Exclusion Criteria:
+
+* pregnant women * patients with severe renal impairment * patients with hepatic dysfunction"
+12138550,"[""Aortic Stenosis""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Severe aortic stenosis * Typical symptoms of severe aortic stenosis * Aged \> 75 years * No contraindication to MRI * No contraindication to CT
+
+Exclusion Criteria:
+
+* Absolute contraindication to MRI * Absolute contraindication to CT"
+12469443,"[""Endometriosis""]",OBSERVATIONAL,ALL,Not Specified,Not Specified,"Inclusion Criteria:
+
+* Women aged ≥18 years * Patients with known endometriosis * Patients with unknown status regarding endometriosis
+
+Exclusion Criteria:
+
+* Patients without insurance coverage"
