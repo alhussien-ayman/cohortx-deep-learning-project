@@ -184,6 +184,36 @@ def build_user_prompt(article: Any, retrieved: list[dict[str, Any]]) -> str:
     )
 
 
+def build_user_prompt_full(article: Any, max_chars: int = 0) -> str:
+    """Whole-article prompt: every section, formatted like passages (same headers as retrieved)."""
+    title = getattr(article, "title", "") or "Not available"
+    chunks = []
+    for i, sec in enumerate(getattr(article, "sections", []) or [], 1):
+        if getattr(sec, "section_type", "") == "title":
+            continue
+        heading_parts = [str(x) for x in (getattr(sec, "heading_path", None) or []) if str(x).strip()]
+        heading = " / ".join(heading_parts) or (getattr(sec, "heading", "") or "Unknown section")
+        text = getattr(sec, "text", "") or ""
+        if not text.strip():
+            continue
+        chunks.append(
+            f"[P{i}]\nSection: {heading}\n"
+            f"Section type: {getattr(sec, 'section_type', 'unknown')}\n"
+            f"Text: {text}"
+        )
+    full_text = "\n\n---\n\n".join(chunks)
+    prompt = (
+        f"ARTICLE TITLE (context only):\n{title}\n\n"
+        "RETRIEVED EVIDENCE PASSAGES:\n"
+        f"{full_text}\n\n"
+        "Extract the requested CohortX fields. Use only the evidence above. "
+        "Return the JSON object in the exact schema from the system instructions."
+    )
+    if max_chars and len(prompt) > max_chars:
+        prompt = prompt[:max_chars] + "\n\n[TRUNCATED]"
+    return prompt
+
+
 def load_qwen(model_name: str, four_bit: bool = True):
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -422,9 +452,13 @@ def run(args: argparse.Namespace) -> None:
     # validation the BM25 statistics of the held-out fold are used, so no
     # passage of the validation fold contributes IDF.
     validation_fold = args.fold if args.split == "Train" else None
-    retriever = Retriever.load(use_dense=True, device=device,
-                               validation_fold=validation_fold)
-    print(f"Retriever: shared hybrid (BM25 + MedCPT + RRF) on {device}", flush=True)
+    if args.context_mode == "full":
+        retriever = None
+        print("Context mode: full article (retrieval skipped)", flush=True)
+    else:
+        retriever = Retriever.load(use_dense=True, device=device,
+                                   validation_fold=validation_fold)
+        print(f"Retriever: shared hybrid (BM25 + MedCPT + RRF) on {device}", flush=True)
 
     print(f"Loading Qwen: {args.qwen_model}", flush=True)
     qwen_model, qwen_tokenizer = load_qwen(args.qwen_model, four_bit=not args.no_4bit)
@@ -451,6 +485,8 @@ def run(args: argparse.Namespace) -> None:
         "adapter": args.adapter,
         "qwen_4bit": not args.no_4bit,
         "top_k_total": args.top_k,
+        "context_mode": args.context_mode,
+        "full_max_chars": args.full_max_chars,
         "max_new_tokens": args.max_new_tokens,
         "repetition_penalty": args.repetition_penalty,
         "no_repeat_ngram_size": args.no_repeat_ngram_size,
@@ -475,12 +511,16 @@ def run(args: argparse.Namespace) -> None:
                 print(f"WARNING: PMC{pmcid} has no passages; skipped")
                 continue
 
-            retrieved = retrieve_top_passages(
-                retriever=retriever,
-                passages=article_passages,
-                top_k=args.top_k,
-            )
-            user_prompt = build_user_prompt(article, retrieved)
+            if retriever is None:
+                retrieved = []
+                user_prompt = build_user_prompt_full(article, args.full_max_chars)
+            else:
+                retrieved = retrieve_top_passages(
+                    retriever=retriever,
+                    passages=article_passages,
+                    top_k=args.top_k,
+                )
+                user_prompt = build_user_prompt(article, retrieved)
             raw_output = generate_qwen(
                 qwen_model,
                 qwen_tokenizer,
@@ -546,6 +586,11 @@ def parse_args() -> argparse.Namespace:
                         help="Comma-separated PMCID whitelist applied after split/fold selection (subset debugging).")
     parser.add_argument("--top-k", type=int, default=20,
                         help="Total unique passages sent to Qwen per article. Default: 20.")
+    parser.add_argument("--context-mode", choices=["retrieved", "full"], default="retrieved",
+                        help="retrieved = top-k passages (default); full = every article section "
+                             "formatted like passages (whole-article context experiment).")
+    parser.add_argument("--full-max-chars", type=int, default=90000,
+                        help="In --context-mode full, truncate the prompt beyond this many characters.")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
     parser.add_argument("--adapter", default=None,
                         help="Optional LoRA adapter directory (from arch_b/sft_train.py) to attach.")
