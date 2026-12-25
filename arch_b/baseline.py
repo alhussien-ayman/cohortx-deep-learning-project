@@ -461,6 +461,11 @@ def run(args: argparse.Namespace) -> None:
         print(f"Retriever: shared hybrid (BM25 + MedCPT + RRF) on {device}", flush=True)
 
     print(f"Loading Qwen: {args.qwen_model}", flush=True)
+    if args.chunked_attention:
+        sys.path.insert(0, str(ROOT / "arch_b"))
+        from chunked_attn import install_chunked_sdpa
+        install_chunked_sdpa(args.chunk_size)
+        print(f"Attention: chunked sdpa (query blocks of {args.chunk_size})", flush=True)
     qwen_model, qwen_tokenizer = load_qwen(args.qwen_model, four_bit=not args.no_4bit)
     if args.adapter:
         from peft import PeftModel
@@ -488,6 +493,8 @@ def run(args: argparse.Namespace) -> None:
         "context_mode": args.context_mode,
         "full_max_chars": args.full_max_chars,
         "full_max_tokens": args.full_max_tokens,
+        "chunked_attention": args.chunked_attention,
+        "chunk_size": args.chunk_size,
         "max_new_tokens": args.max_new_tokens,
         "repetition_penalty": args.repetition_penalty,
         "no_repeat_ngram_size": args.no_repeat_ngram_size,
@@ -601,6 +608,11 @@ def parse_args() -> argparse.Namespace:
                         help="In --context-mode full, truncate the prompt beyond this many characters.")
     parser.add_argument("--full-max-tokens", type=int, default=0,
                         help="In --context-mode full, truncate the user prompt to this many tokens (0 = off).")
+    parser.add_argument("--chunked-attention", action="store_true",
+                        help="Replace sdpa with a query-blocked implementation (O(chunk*L) memory) "
+                             "so long prompts fit on 15 GB T4s.")
+    parser.add_argument("--chunk-size", type=int, default=256,
+                        help="Query block size for --chunked-attention.")
     parser.add_argument("--qwen-model", default=DEFAULT_QWEN_NAME)
     parser.add_argument("--adapter", default=None,
                         help="Optional LoRA adapter directory (from arch_b/sft_train.py) to attach.")
