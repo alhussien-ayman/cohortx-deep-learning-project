@@ -1,0 +1,18 @@
+{
+  "input_file": "/home/radhnn/Desktop/cohortx-deep-learning-project/arch_b/outputs/prediciton_416.jsonl",
+  "records_scored": 84,
+  "failed_predictions_scored_as_zero": 0,
+  "scoring_device": "cuda",
+  "components": {
+    "conditions": 0.5309056639671326,
+    "study_type": 0.8826260566711426,
+    "sex": 0.8610347509384155,
+    "minimum_age": 0.6488095238095238,
+    "maximum_age": 0.5476190476190477,
+    "eligibility_criteria": 0.5820357142857142
+  },
+  "official_composite": 0.6755051262151627,
+  "official_composite_percent": 67.55051262151626,
+  "scoring_time_seconds": 14.97,
+  "scorer_source": "CohortX_Task_1.ipynb official scoring functions"
+}

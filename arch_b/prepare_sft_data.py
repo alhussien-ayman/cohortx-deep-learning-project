@@ -1,6 +1,6 @@
-"""Build one combined CohortX Qwen SFT dataset from Task 1 and Task 2.
+"""Build CohortX Qwen SFT dataset and outputs a jsonl ready to use for fine tuning.
 
-Reads the Train worksheet from each workbook and matches each PMCID only to
+Reads the Train worksheet from each workbook (if present) and matches each PMCID only to
 its corresponding parsed-article JSONL file. It creates a fresh, reproducible
 stratified 5-fold split over the combined labelled set and writes the fold ID
 into every SFT record.
