@@ -55,10 +55,12 @@ class Training(FineTuning):
     """Refine a supervised BART checkpoint on reward-ranked targets."""
 
     def fit(self, checkpoint: Path, tokenizer, train: DataLoader, val: DataLoader, output: Path,
-            *, device: str, seed: int, decoding: dict) -> pd.DataFrame:
+            *, device: str, seed: int, decoding: dict, dropout: dict | None = None) -> pd.DataFrame:
         """Always start from supervised weights. Save only the lowest validation-loss model."""
         set_seed(seed)
-        model = BartForConditionalGeneration.from_pretrained(checkpoint, local_files_only=True).to(device)
+        model = BartForConditionalGeneration.from_pretrained(
+            checkpoint, local_files_only=True, **(dropout or {})
+        ).to(device)
         model.generation_config.update(**decoding)
         return self.fit_model(model, tokenizer, train, val, output, stage="RAFT")
 

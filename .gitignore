@@ -6,8 +6,10 @@
 /models/
 
 # Local eligibility data and run outputs
-/arch_a/eligibility/data/files/
-/arch_a/eligibility/exports/
+/arch_a/eligibility/dataset/*
+!/arch_a/eligibility/dataset/cohortx/
+/arch_a/eligibility/dataset/cohortx/*
+!/arch_a/eligibility/dataset/cohortx/exclusions_fold*_v*.jsonl
 /arch_a/eligibility/raft/runs/
 *.pt
 *.bin
@@ -33,3 +35,4 @@ Thumbs.db
 .vscode/
 .idea/
 tests
+dataset

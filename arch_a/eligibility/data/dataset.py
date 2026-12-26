@@ -4,11 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from arch_a.eligibility.data import ARM_C_DIR, COHORTX_DIR, DATA_DIR
-from arch_a.eligibility.data.arm_c import ArmC
+from arch_a.eligibility.data import COHORTX_DIR, PUBMED_EXTERNAL_DIR
+from arch_a.eligibility.data.pubmed_external import PubMedExternal
 from arch_a.eligibility.data.inputs import RetrievedInput, load_retrieved_inputs
 from arch_a.eligibility.models.metric import split_criteria
-from shared.data import load_folds, load_labels, read_jsonl
+from shared.data import read_jsonl
 
 
 @dataclass(frozen=True)
@@ -45,22 +45,19 @@ def training_exclusions(path: Path, train_ids: set[str]) -> set[str]:
 
 
 def load_dataset(
-    tokenizer: Callable, *, experiment: str, fold: int, top_k: int, structure_weight: float,
-    prefix: str, max_source: int, max_target: int, arm_exclude: set[str],
+    tokenizer: Callable, *, fold: int, top_k: int, structure_weight: float,
+    prefix: str, max_source: int, max_target: int, external_exclude: set[str], include_pubmed_external: bool = True,
 ) -> Dataset:
-    """Load E10 or E12 in deterministic order and validate the saved token counts."""
-    if experiment not in {"E10", "E12"}:
-        raise ValueError("Use E10 or E12 for the supervised dataset.")
-    folds = load_folds()
-    labels = load_labels("Train").set_index("pmcids").eligibility_criteria
-    if fold not in folds.values() or not labels.index.is_unique or set(labels.index) != set(folds):
-        raise ValueError("Check the validation fold and CohortX workbook IDs.")
+    """Apply the reviewed training exclusions and optionally add screened PubMed papers."""
+    rows = list(read_jsonl(COHORTX_DIR / "labels.jsonl"))
+    folds = {row["pmcid"]: row["fold"] for row in rows}
+    labels = {row["pmcid"]: row["eligibility_criteria"] for row in rows}
+    if fold not in folds.values() or len(folds) != len(rows):
+        raise ValueError("Check the validation fold and CohortX IDs in labels.jsonl.")
     options = dict(fold=fold, top_k=top_k, structure_weight=structure_weight,
                    max_tokens=max_source, prefix=prefix)
     filename = f"retrieved_inputs_fold{fold}.jsonl"
     original = load_retrieved_inputs(COHORTX_DIR / filename, folds, **options)
-    arm = ArmC(ARM_C_DIR)
-    external = load_retrieved_inputs(ARM_C_DIR / filename, folds, arm_c_ids=arm.ids, **options)
 
     train, validation = [], []
     train_pairs, val_pairs = {}, {}
@@ -81,18 +78,24 @@ def load_dataset(
             train.append(example)
 
     for pmcid in sorted(folds):
-        add("CohortX", original[pmcid], labels.at[pmcid], folds[pmcid] == fold)
-    if experiment == "E12":
-        path = DATA_DIR / f"exclusions_fold{fold}_v1.jsonl"
-        excluded = training_exclusions(path, set(train_pairs))
-        train = [example for example in train if example.pmcid not in excluded]
-        for pmcid in excluded:
-            del train_pairs[pmcid]
+        add("CohortX", original[pmcid], labels[pmcid], folds[pmcid] == fold)
 
-    cohort_size = len(train)
-    for _, paper, target in arm.candidates(external, excluded=set(folds) | arm_exclude):
-        if all(split_criteria(target)):
-            add("Arm C", paper, target)
-    if not val_pairs or not cohort_size or len(train) == cohort_size:
-        raise ValueError("Expected usable CohortX training, Arm C training and validation pairs.")
+    path = COHORTX_DIR / f"exclusions_fold{fold}_v1.jsonl"
+    excluded = training_exclusions(path, set(train_pairs))
+    train = [example for example in train if example.pmcid not in excluded]
+    for pmcid in excluded:
+        del train_pairs[pmcid]
+
+    if not train or not val_pairs:
+        raise ValueError("Expected usable CohortX training and validation pairs.")
+    if include_pubmed_external:
+        external = PubMedExternal(PUBMED_EXTERNAL_DIR)
+        papers = load_retrieved_inputs(PUBMED_EXTERNAL_DIR / filename, folds,
+                                       pubmed_external_ids=external.ids, **options)
+        cohort_size = len(train)
+        for _, paper, target in external.candidates(papers, excluded=set(folds) | external_exclude):
+            if all(split_criteria(target)):
+                add("PubMed External", paper, target)
+        if len(train) == cohort_size:
+            raise ValueError("Expected usable PubMed External training pairs.")
     return Dataset(train, validation, train_pairs, val_pairs)

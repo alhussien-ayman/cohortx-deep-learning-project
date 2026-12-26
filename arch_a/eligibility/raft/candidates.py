@@ -15,18 +15,19 @@ from tqdm.auto import tqdm
 
 from arch_a.eligibility.data.dataset import Example
 from arch_a.eligibility.models.metric import EligibilityScorer, split_criteria
-from arch_a.eligibility.models.training import checkpoint_prefix
 from shared.data import read_jsonl, write_jsonl
 
 
-def supervised_checkpoint(directory: Path, name: str, fold: int, *, experiment: str = "E10",
-                          mode: str = "combined") -> Path:
-    """Resolve a supervised run matching the fold, training set and training mode."""
-    prefix = checkpoint_prefix(fold, experiment, mode)
-    paths = [directory / name] if name else sorted(directory.glob(prefix + "*"))
-    runs = [p for p in paths if p.name.startswith(prefix) and (p / "model.safetensors").is_file()]
+def supervised_checkpoint(directory: Path, name: str, fold: int, external_count: int) -> Path:
+    """RAFT requires a historical joint decoder trained with the reviewed exclusions."""
+    # These prefixes exist only in previously saved joint-generation runs.
+    base = f"fold{fold}_hybrid_structure_e12_v1_"
+    prefixes = tuple(f"{base}{tag}pubmed_external_{external_count}_" for tag in ("", "sequential_"))
+    paths = [directory / name] if name else sorted(directory.glob(base + "*"))
+    runs = [p for p in paths if p.name.replace("_arm_c_", "_pubmed_external_").startswith(prefixes)
+            and (p / "model.safetensors").is_file()]
     if len(runs) != 1:
-        raise ValueError(f"Set CHECKPOINT to one {prefix}... folder under {directory}. Found {len(runs)}.")
+        raise ValueError(f"Choose one matching joint BART checkpoint for fold {fold}. Found {len(runs)}.")
     return runs[0]
 
 
@@ -39,7 +40,7 @@ def pilot_examples(pool: list[Example], per_source: int | None, seed: int) -> li
     if per_source < 1:
         raise ValueError("Use a positive pilot size per source.")
     rng = random.Random(seed)
-    return [item for source in ("CohortX", "Arm C")
+    return [item for source in ("CohortX", "PubMed External")
             for item in rng.sample([e for e in pool if e.dataset == source], per_source)]
 
 

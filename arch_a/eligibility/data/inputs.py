@@ -9,7 +9,7 @@ from shared.data import read_jsonl
 
 @dataclass(frozen=True)
 class RetrievedInput:
-    """Prepared BART text and optional Arm C trial metadata for screening only."""
+    """Prepared BART text and optional PubMed External trial metadata for screening only."""
 
     pmcid: str
     source: str
@@ -27,7 +27,7 @@ class RetrievedInput:
 
 def load_retrieved_inputs(
     path: Path, folds: dict[str, int], *, fold: int, top_k: int, structure_weight: float,
-    max_tokens: int, prefix: str, arm_c_ids: set[str] | None = None,
+    max_tokens: int, prefix: str, pubmed_external_ids: set[str] | None = None,
 ) -> dict[str, RetrievedInput]:
     """Validate the fold and packing settings before using the prepared sources."""
     expected = {
@@ -36,11 +36,11 @@ def load_retrieved_inputs(
     }
     if fold not in folds.values():
         raise ValueError(f"Unknown validation fold {fold}")
-    expected_ids = set(folds) if arm_c_ids is None else arm_c_ids
-    if arm_c_ids is not None:
-        expected["dataset"] = "arm_c"
-        if arm_c_ids & folds.keys():
-            raise ValueError("Arm C contains a CohortX PMCID")
+    expected_ids = set(folds) if pubmed_external_ids is None else pubmed_external_ids
+    if pubmed_external_ids is not None:
+        expected["dataset"] = "pubmed_external"
+        if pubmed_external_ids & folds.keys():
+            raise ValueError("PubMed External contains a CohortX PMCID")
     inputs = {}
     for row in read_jsonl(path):
         pmcid = row.get("pmcid")
@@ -56,13 +56,13 @@ def load_retrieved_inputs(
             raise ValueError(f"Empty source or incorrect prefix for PMC{pmcid}")
         if type(count) is not int or not 0 < count <= max_tokens:
             raise ValueError(f"Invalid token count for PMC{pmcid}: {count}")
-        if arm_c_ids is None:
+        if pubmed_external_ids is None:
             inputs[pmcid] = RetrievedInput(pmcid, source, count)
         else:
             trials, overlap = row.get("nct_ids"), row.get("overlaps_cohortx")
             if (not isinstance(trials, list) or not all(isinstance(t, str) for t in trials)
                     or not isinstance(overlap, bool)):
-                raise ValueError(f"Missing or invalid Arm C trial metadata for PMC{pmcid}")
+                raise ValueError(f"Missing or invalid PubMed External trial metadata for PMC{pmcid}")
             inputs[pmcid] = RetrievedInput(pmcid, source, count, tuple(trials), overlap)
     missing = expected_ids - inputs.keys()
     if missing:
