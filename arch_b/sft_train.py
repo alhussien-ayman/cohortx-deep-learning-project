@@ -71,7 +71,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def build_example(tokenizer, record: dict):
-    """Return (input_ids, labels) — labels -100 on the prompt part."""
+    """Return (input_ids, labels). Labels are -100 on the prompt part."""
     prompt_text = tokenizer.apply_chat_template(
         record["messages"], tokenize=False, add_generation_prompt=True
     )

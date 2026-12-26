@@ -1,4 +1,4 @@
-# Architecture B — one generative model (Members 4-5)
+# Architecture B. One generative model (members 4 and 5)
 
 `baseline.py` is the Architecture B pipeline:
 
@@ -7,7 +7,7 @@
 3. one Qwen2.5-1.5B-Instruct call that writes all six CohortX fields as JSON,
 4. `shared.postprocess.to_submission_row` normalisation.
 
-Run (from the repo root, after `scripts/prepare_data.py`):
+Run from the repo root after `scripts/prepare_data.py`:
 
     python arch_b/baseline.py --split Train --fold 0 --limit 5
     python arch_b/baseline.py --split Train --fold 0 --limit 0
@@ -26,6 +26,6 @@ Evaluation:
         --adapter sft_out/epoch3 --no-repeat-ngram-size 8 \
         --output-dir outputs/arch_b_sft_epoch3_guard
 
-Fold-0 official composite: 42.6 (prompt-only) → 50.2 (SFT epoch 3) → 63.6 (SFT + guard).
-`--no-repeat-ngram-size N` switches on a generated-only n-gram LogitsProcessor (HF's builtin
-`no_repeat_ngram_size` also inspects the prompt). Full numbers: `docs/experiments/2026-12-25-fold0-sft.md`.
+Fold-0 official composite: 42.6 from the prompt-only run, 50.2 from SFT epoch 3, 63.6 from SFT with the guard.
+`--no-repeat-ngram-size N` turns on a generated-only n-gram LogitsProcessor. HF's builtin
+`no_repeat_ngram_size` also inspects the prompt. Full numbers: `docs/experiments/2026-12-25-fold0-sft.md`.
