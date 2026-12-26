@@ -37,6 +37,15 @@ never copies. Fix (commit 0571e77): delegate q_length ≤ 8192 (decode + short
 prompts) to `transformers.integrations.sdpa_attention.sdpa_attention_forward`
 and only block the long prefills.
 
-v1 (arch-b-full-chunked) is slow beyond use — it is left to hit Kaggle's
-12 h cap; v2 (arch-b-full-chunked-v2, code7) runs the fixed version:
-20k sanity forward → uncapped full-article g8 → uncapped full-article g8+rp1.05.
+v1 (arch-b-full-chunked) ran ~5.7 h and produced 84/84 parse errors: it
+also passed `is_causal=True` with q_length=1 (torch aligns causal masks
+upper-left, so the single decode query saw only key 0). v2
+(arch-b-full-chunked-v2, code7, commit 0571e77) fixed both.
+
+v2 results (official composite):
+- 20k forward: OK, peak 9.81 GB, 72.5 s
+- uncapped whole article, epoch3, guard 8: **67.13** (parse err 6/84;
+  conditions 51.9, study 80.4, sex 79.7, ages 69.0/63.1, elig 58.7)
+- uncapped whole article + rp1.05: 62.93 (parse err 8)
+- best stays 67.52 (retrieved + epoch3 + guard 8 + rp1.05); whole-article
+  uncapped now ties it within 0.4 (was 65.0 capped).
