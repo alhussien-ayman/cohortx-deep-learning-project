@@ -24,3 +24,35 @@ Preprocessing writes `articles.jsonl`, `sentences.jsonl`, `passages.jsonl`, `fol
 | [Sex](sex/sex_rules.ipynb) | Articles for rule evaluation |
 
 See [remaining notebook work](NOTEBOOK_GAPS.md) before running a full notebook.
+
+## Predict one article
+
+From the repository root, run
+
+```bash
+python -m arch_a.inference data/PMC_NXML_Archives/PMC10011737.nxml
+```
+
+Use `--models-dir PATH` to override the layout root below and `--device cpu` to disable automatic CUDA selection. The command prints JSON. In Python, `arch_a.inference.predict(path)` returns a shared `Prediction`. Sex uses rules. Eligibility returns empty `inclusion` and `exclusion` lists until implemented.
+
+```text
+models/arch_a/
+  age/
+    pubmedbert/
+    config.json                 optional thresholds
+  study_type/
+    pubmedbert/
+    config.json                 optional threshold
+    tfidf.joblib
+    bm25_stats.json
+  conditions/
+    scifive_epoch6/
+    scifive_epoch10/
+    flan_t5_epoch6/
+    flan_t5_epoch10/
+    scorer/                     optional local BioBERT-STS
+```
+
+- Save the Hugging Face model and tokenizer together in each checkpoint directory. Each `pubmedbert/` accepts one checkpoint or three subfolders named `seed_42/`, `seed_43/` and `seed_44/`. With neither task folder present, inference reads the existing `official/` export from `train_final.py`.
+- Use the fitted TF-IDF pipeline and matching training BM25 statistics. Study type uses class 1 for observational studies. Age logits are ordered minimum then maximum. The optional task-level JSON defaults are `{"study_threshold": 0.45}` and `{"minimum_age": 0.75, "maximum_age": 0.35}`.
+- Conditions uses four generators and the [BioBERT-STS scorer](metric.py). The scorer downloads on first use unless cached or supplied under `scorer/`. No training workbook is needed for inference.

@@ -24,7 +24,7 @@ from typing import Optional
 import joblib
 import numpy as np
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer, DataCollatorWithPadding, logging
+from transformers import AutoModelForSequenceClassification, AutoTokenizer, logging
 
 from arch_a.age.rules import DEFAULT_MAXIMUM, DEFAULT_MINIMUM, predict_ages
 from arch_a.inputs import age_candidates, article_head, design_passages, encode_age, encode_study
@@ -32,7 +32,7 @@ from arch_a.study_type.model import article_text
 from shared.data import ROOT
 from shared.parse import parse_nxml
 from shared.retrieve import BM25, Retriever
-from shared.schema import Prediction
+from shared.schema import Article, Prediction
 from shared.segment import make_passages, split_sentences
 
 MODELS_DIR = ROOT / "models" / "arch_a"
@@ -48,7 +48,7 @@ class Version:
     age_thresholds: tuple[float, float]   # minimum, maximum
 
 
-# Thresholds chosen on folds 1-4, see RESULTS.md
+# Thresholds chosen on folds 1-4
 VERSIONS = {"official": Version(True, 0.45, (0.75, 0.35)),
             "both": Version(False, 0.50, (0.50, 0.60))}
 
@@ -63,6 +63,28 @@ def choose_age(candidates: list[dict], probabilities: np.ndarray, threshold: flo
     return default, None
 
 
+def _checkpoints(task: Path) -> list[Path]:
+    root = task / "pubmedbert"
+    paths = [root] if (root / "config.json").is_file() else [root / f"seed_{s}" for s in SEEDS]
+    for path in paths:
+        if not (path / "config.json").is_file():
+            raise FileNotFoundError(f"Missing PubMedBERT checkpoint at {path}. See arch_a/README.md")
+    return paths
+
+
+def _threshold(task: Path, key: str, default: float) -> float:
+    path = task / "config.json"
+    if not path.exists():
+        return default
+    try:
+        value = float(json.loads(path.read_text())[key])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Expected a numeric {key} in {path}") from exc
+    if not 0 <= value <= 1:
+        raise ValueError(f"{key} in {path} must be between 0 and 1")
+    return value
+
+
 class Pipeline:
     def __init__(self, version: str = "official", folder: Optional[Path] = None, device: Optional[str] = None):
         self.version = VERSIONS[version]
@@ -70,36 +92,54 @@ class Pipeline:
         if not folder.is_dir():
             raise FileNotFoundError(f"No models in {folder}. Run: python -m arch_a.train_final --version {version}")
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.tokenizer = AutoTokenizer.from_pretrained(folder / "tokenizer")
-        self.collate = DataCollatorWithPadding(self.tokenizer)
-        self.retriever = Retriever(BM25.load(folder / "bm25_stats.json"), use_dense=False)
-        self.tfidf = joblib.load(folder / "tfidf.joblib") if self.version.simple_methods else None
-        self.study_models, self.age_models = ([self._load(folder / f"{name}_{s}") for s in SEEDS]
-                                              for name in ("study_type", "age"))
+        if version == "official" and any((folder / name).is_dir() for name in ("age", "study_type")):
+            study, age = folder / "study_type", folder / "age"
+            self.version = Version(True, _threshold(study, "study_threshold", self.version.study_threshold),
+                                   tuple(_threshold(age, field, default)
+                                         for field, default in zip(AGE_FIELDS, self.version.age_thresholds)))
+            study_paths, age_paths = _checkpoints(study), _checkpoints(age)
+            study_tok, age_tok = study_paths[0], age_paths[0]
+        else:
+            study = folder
+            study_tok = age_tok = folder / "tokenizer"
+            study_paths = [folder / f"study_type_{seed}" for seed in SEEDS]
+            age_paths = [folder / f"age_{seed}" for seed in SEEDS]
+
+        self.retriever = Retriever(BM25.load(study / "bm25_stats.json"), use_dense=False)
+        self.tfidf = joblib.load(study / "tfidf.joblib") if self.version.simple_methods else None
+        self.study_tokenizer = AutoTokenizer.from_pretrained(study_tok, local_files_only=True)
+        self.age_tokenizer = AutoTokenizer.from_pretrained(age_tok, local_files_only=True)
+        self.study_models = [self._load(path) for path in study_paths]
+        self.age_models = [self._load(path) for path in age_paths]
 
     def _load(self, path: Path):
         dtype = torch.float16 if self.device == "cuda" else torch.float32
-        return AutoModelForSequenceClassification.from_pretrained(path, dtype=dtype).to(self.device).eval()
+        model = AutoModelForSequenceClassification.from_pretrained(path, local_files_only=True)
+        return model.to(device=self.device, dtype=dtype).eval()
 
     @torch.inference_mode()
-    def _probabilities(self, models: list, inputs: list[dict], activation) -> np.ndarray:
-        """Mean probability of the three seeds, one row per input."""
+    def _probabilities(self, tokenizer, models: list, inputs: list[dict], activation) -> np.ndarray:
+        """Mean probability of the loaded checkpoints, one row per input."""
         out = []
         for start in range(0, len(inputs), 16):
-            batch = self.collate(inputs[start:start + 16]).to(self.device)
+            batch = tokenizer.pad(inputs[start:start + 16], return_tensors="pt").to(self.device)
             out.append(torch.stack([activation(m(**batch).logits.float()) for m in models]).mean(0).cpu())
         return torch.cat(out).numpy()
 
     def predict(self, nxml_path: str | Path) -> Prediction:
-        article = parse_nxml(nxml_path)
+        return self.predict_article(parse_nxml(nxml_path))
+
+    def predict_article(self, article: Article) -> Prediction:
         sentences = split_sentences(article)
         passages = make_passages(article, sentences)
         evidence: dict[str, list[int]] = {}
 
         # Study type
         design, pids = design_passages(self.retriever, passages)
-        inputs = [encode_study(self.tokenizer, article_head(article), design)]
-        observational = self._probabilities(self.study_models, inputs, lambda x: x.softmax(-1))[0, 1]
+        inputs = [encode_study(self.study_tokenizer, article_head(article), design)]
+        probabilities = self._probabilities(self.study_tokenizer, self.study_models, inputs,
+                                            lambda x: x.softmax(-1))
+        observational = probabilities[0, 1]
         if self.tfidf is not None:
             observational = (observational + self.tfidf.predict_proba([article_text(article)])[0, 1]) / 2
         study_type = "OBSERVATIONAL" if observational >= self.version.study_threshold else "INTERVENTIONAL"
@@ -108,8 +148,10 @@ class Pipeline:
 
         # Ages
         candidates = age_candidates(article, sentences)
-        scores = (self._probabilities(self.age_models, [encode_age(self.tokenizer, c) for c in candidates], torch.sigmoid)
-                  if candidates else np.zeros((0, 2)))
+        scores = np.zeros((0, 2))
+        if candidates:
+            inputs = [encode_age(self.age_tokenizer, c) for c in candidates]
+            scores = self._probabilities(self.age_tokenizer, self.age_models, inputs, torch.sigmoid)
         *rule_ages, rule_evidence = predict_ages(article, sentences) if self.version.simple_methods else ("", "", {})
         ages = []
         for side, field in enumerate(AGE_FIELDS):
