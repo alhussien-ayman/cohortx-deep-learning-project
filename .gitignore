@@ -1,8 +1,6 @@
 # Shared data and saved checkpoints
 /data/*
-!/data/original/
-/data/original/*
-!/data/original/folds.json
+!/data/folds.json
 /models/
 
 # Local eligibility data and run outputs

@@ -17,7 +17,7 @@ architectures call the same function, so they see the same passages.
 
 Usage:
     from shared.retrieve import Retriever
-    retriever = Retriever.load()                     # BM25 statistics from data/original/
+    retriever = Retriever.load()                     # BM25 statistics from data/
     top = retriever.retrieve(passages, field="eligibility", k=20)
     for r in top: print(r.score, r.passage.section_type, r.passage.text)
 """
@@ -33,11 +33,11 @@ from typing import Iterable, Optional
 
 import numpy as np
 
-from shared.data import ORIGINAL_DIR
+from shared.data import DATA_DIR
 from shared.schema import Passage, RetrievedPassage
 
-BM25_STATS_PATH = ORIGINAL_DIR / "bm25_stats.json"
-EMBED_CACHE_DIR = ORIGINAL_DIR / "cache" / "medcpt"
+BM25_STATS_PATH = DATA_DIR / "bm25_stats.json"
+EMBED_CACHE_DIR = DATA_DIR / "cache" / "medcpt"
 
 QUERY_ENCODER = "ncbi/MedCPT-Query-Encoder"
 ARTICLE_ENCODER = "ncbi/MedCPT-Article-Encoder"

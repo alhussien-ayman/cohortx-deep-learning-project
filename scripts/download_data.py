@@ -1,4 +1,4 @@
-"""Download the CohortX Task 1 competition data from Kaggle into data/original/.
+"""Download the CohortX Task 1 competition data from Kaggle into data/.
 
 Before running:
   1. Accept the competition rules on
@@ -10,8 +10,8 @@ Usage (from the repo root):
     python scripts/download_data.py
 
 Result:
-    data/original/Task_1.xlsx
-    data/original/PMC_NXML_Archives/PMC*.nxml
+    data/Task_1.xlsx
+    data/PMC_NXML_Archives/PMC*.nxml
 """
 import subprocess
 import sys
@@ -19,7 +19,7 @@ import zipfile
 from pathlib import Path
 
 COMPETITION = "cohort-x-task-1"
-DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "original"
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
 
 def main() -> None:
@@ -44,7 +44,7 @@ def main() -> None:
                      "'I Understand and Accept', then run this script again.")
         sys.exit(f"\nKaggle download failed:\n{msg}")
 
-    for zip_path in DATA_DIR.glob("*.zip"):
+    for zip_path in DATA_DIR.glob(f"{COMPETITION}.zip"):
         print(f"Unzipping {zip_path.name} ...")
         with zipfile.ZipFile(zip_path) as zf:
             zf.extractall(DATA_DIR)

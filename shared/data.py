@@ -19,13 +19,12 @@ from shared.schema import Article, Passage, Sentence
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
-ORIGINAL_DIR = DATA_DIR / "original"
-XLSX_PATH = ORIGINAL_DIR / "Task_1.xlsx"
-NXML_DIR = ORIGINAL_DIR / "PMC_NXML_Archives"
-ARTICLES_PATH = ORIGINAL_DIR / "articles.jsonl"
-SENTENCES_PATH = ORIGINAL_DIR / "sentences.jsonl"
-PASSAGES_PATH = ORIGINAL_DIR / "passages.jsonl"
-FOLDS_PATH = ORIGINAL_DIR / "folds.json"
+XLSX_PATH = DATA_DIR / "Task_1.xlsx"
+NXML_DIR = DATA_DIR / "PMC_NXML_Archives"
+ARTICLES_PATH = DATA_DIR / "articles.jsonl"
+SENTENCES_PATH = DATA_DIR / "sentences.jsonl"
+PASSAGES_PATH = DATA_DIR / "passages.jsonl"
+FOLDS_PATH = DATA_DIR / "folds.json"
 
 
 def nxml_path(pmcid: str) -> Path:
