@@ -1,4 +1,4 @@
-"""Predict CohortX fields for a single PMC article using competition-only weights."""
+"""Predict CohortX fields for a single PMC article using the selected local models."""
 from __future__ import annotations
 
 import argparse
@@ -31,9 +31,19 @@ def predict_conditions(article: Article, folder: Path, device: str) -> list[str]
     return [vote(voters, embedder)]
 
 
-def predict_eligibility(article: Article) -> tuple[list[str], list[str]]:
-    """Placeholder for the future inclusion and exclusion extractor."""
-    return [], []
+def predict_eligibility(article: Article, folder: Path = MODELS_DIR / "eligibility",
+                        device: str | None = None, *,
+                        evidence: dict[str, list[int]] | None = None) -> tuple[list[str], list[str]]:
+    """Generate the two lists expected by the shared prediction schema."""
+    import torch
+    from arch_a.eligibility.inference import extract
+    from arch_a.eligibility.models.sections import section_targets
+
+    text, ids, _ = extract(article, folder, device or ("cuda" if torch.cuda.is_available() else "cpu"))
+    if evidence is not None:
+        evidence["eligibility_criteria"] = ids
+    inclusion, exclusion = section_targets(text)
+    return inclusion.splitlines(), exclusion.splitlines()
 
 
 def predict(nxml_path: str | Path, models_dir: str | Path = MODELS_DIR,
@@ -54,7 +64,9 @@ def predict(nxml_path: str | Path, models_dir: str | Path = MODELS_DIR,
     del pipeline
     result.sex = predict_sex(article)
     result.conditions = predict_conditions(article, conditions, device)
-    result.inclusion, result.exclusion = predict_eligibility(article)
+    result.inclusion, result.exclusion = predict_eligibility(
+        article, root / "eligibility", device, evidence=result.evidence,
+    )
     return result
 
 

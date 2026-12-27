@@ -1,0 +1,6 @@
+# Web page and Arch A. Install the repository requirements first:  pip install -r requirements.txt
+gradio>=6.0,<7
+# Dependencies imported by the shared eligibility modules.
+nltk>=3.9
+spacy>=3.8,<4
+rouge-score>=0.1.2

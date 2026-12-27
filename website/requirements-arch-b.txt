@@ -1,0 +1,10 @@
+# Arch B (needs an NVIDIA GPU). Versions follow arch_b/finetune-and-inference-notebook_1.ipynb.
+# Install a CUDA build of torch first. A separate virtual environment is recommended.
+transformers==5.15.1
+outlines==1.2.12
+unsloth
+peft
+accelerate
+bitsandbytes
+pydantic
+lxml
