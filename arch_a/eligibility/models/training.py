@@ -1,34 +1,25 @@
-"""BART training stages shared by supervised fine-tuning and RAFT."""
+"""Training loop shared by supervised fine-tuning and RAFT."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
-from transformers import BartForConditionalGeneration, get_linear_schedule_with_warmup
-
-from arch_a.eligibility.data.dataset import Dataset
+from transformers import get_linear_schedule_with_warmup
 
 
-def checkpoint_prefix(fold: int, experiment: str, mode: str) -> str:
-    """Keep existing combined checkpoint names and separate sequential runs."""
-    if experiment not in {"E10", "E12"} or mode not in {"combined", "sequential"}:
-        raise ValueError("Choose E10 or E12 and combined or sequential training.")
-    suffix = "_e12_v1" if experiment == "E12" else ""
-    if mode == "sequential":
-        suffix += "_sequential"
-    return f"fold{fold}_hybrid_structure{suffix}_arm_c_"
+EpochEvaluator = Callable[[torch.nn.Module], dict[str, float]]
 
 
 @dataclass(frozen=True)
 class FineTuning:
-    """One stage of BART fine-tuning with token-weighted cross-entropy."""
+    """BART fine-tuning with token-weighted cross-entropy."""
 
     epochs: int
     patience: int
@@ -37,6 +28,13 @@ class FineTuning:
     warmup_ratio: float
     accumulation_steps: int
     max_grad_norm: float
+    bf16: bool = False
+
+    def _weight(self, batch: dict) -> int:
+        return batch["labels"].ne(-100).sum().item()
+
+    def _loss(self, model, inputs: dict) -> torch.Tensor:
+        return model(**inputs, use_cache=False).loss
 
     def _epoch(self, model, loader: DataLoader, optimizer=None, scheduler=None) -> float:
         training = optimizer is not None
@@ -44,21 +42,27 @@ class FineTuning:
         if training:
             optimizer.zero_grad(set_to_none=True)
         loss_sum, total, pending = 0.0, 0, 0
+        use_bf16 = (
+            self.bf16 and torch.device(model.device).type == "cuda"
+            and torch.cuda.get_device_capability(model.device)[0] >= 8
+            and torch.cuda.is_bf16_supported()
+        )
         with torch.set_grad_enabled(training):
             for step, batch in enumerate(loader, 1):
-                tokens = batch["labels"].ne(-100).sum().item()
+                weight = self._weight(batch)
                 inputs = {k: v.to(model.device) for k, v in batch.items()}
-                loss = model(**inputs, use_cache=False).loss
+                with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                    loss = self._loss(model, inputs)
                 if not torch.isfinite(loss):
                     raise FloatingPointError(f"Non-finite loss at batch {step}")
-                loss_sum += loss.item() * tokens
-                total += tokens
+                loss_sum += loss.item() * weight
+                total += weight
                 if not training:
                     continue
-                (loss * tokens).backward()
-                pending += tokens
+                (loss * weight).backward()
+                pending += weight
                 if step % self.accumulation_steps == 0 or step == len(loader):
-                    # The last window can be shorter and each target has a different length.
+                    # Normalize even a partial final window by its actual contribution.
                     for parameter in model.parameters():
                         if parameter.grad is not None:
                             parameter.grad.div_(pending)
@@ -71,80 +75,40 @@ class FineTuning:
         return loss_sum / total
 
     def fit_model(self, model, tokenizer, train: DataLoader, val: DataLoader, output: Path,
-                  *, stage: str) -> pd.DataFrame:
-        """Start a fresh optimizer and keep this stage's lowest validation loss."""
+                  *, stage: str, evaluate: EpochEvaluator | None = None) -> pd.DataFrame:
+        """Keep this stage's best generation score, or lowest loss without an evaluator."""
         if min(self.epochs, self.patience, self.accumulation_steps) < 1 or self.learning_rate <= 0:
             raise ValueError("Epochs, patience, accumulation steps and learning rate must be positive.")
         output.mkdir(parents=True, exist_ok=False)
-        optimizer = torch.optim.AdamW(model.parameters(), lr=self.learning_rate, weight_decay=self.weight_decay)
+        # Exclude biases and layer normalization parameters from weight decay.
+        params = [p for p in model.parameters() if p.requires_grad]
+        optimizer = torch.optim.AdamW([
+            {"params": [p for p in params if p.ndim > 1], "weight_decay": self.weight_decay},
+            {"params": [p for p in params if p.ndim <= 1], "weight_decay": 0.0},
+        ], lr=self.learning_rate)
         updates = self.epochs * math.ceil(len(train) / self.accumulation_steps)
         scheduler = get_linear_schedule_with_warmup(
             optimizer, num_warmup_steps=math.ceil(updates * self.warmup_ratio), num_training_steps=updates,
         )
         history = []
-        best_loss, best_epoch = math.inf, 0
+        best_score, best_epoch = -math.inf, 0
         for epoch in tqdm(range(1, self.epochs + 1), desc=stage):
             train_loss = self._epoch(model, train, optimizer, scheduler)
             val_loss = self._epoch(model, val)
-            history.append(dict(epoch=epoch, train=train_loss, validation=val_loss))
-            if val_loss < best_loss:
-                best_loss, best_epoch = val_loss, epoch
+            metrics = evaluate(model) if evaluate is not None else {}
+            score = metrics["selection"] if evaluate is not None else -val_loss
+            if not math.isfinite(score):
+                raise FloatingPointError(f"Non-finite selection score in {stage} epoch {epoch}")
+            history.append(dict(epoch=epoch, train=train_loss, validation=val_loss, **metrics))
+            if evaluate is not None:
+                tqdm.write(f"{stage} {epoch} | FM3S {metrics['fm3s']:.4f} | selection {score:.4f}")
+            if score > best_score:
+                best_score, best_epoch = score, epoch
                 model.save_pretrained(output, safe_serialization=True)
                 tokenizer.save_pretrained(output)
             elif epoch - best_epoch >= self.patience:
                 break
-        return pd.DataFrame(history).set_index("epoch")
-
-
-@dataclass(frozen=True)
-class Stage:
-    """Training examples and optimizer settings for one pass through a dataset."""
-
-    name: str
-    loader: DataLoader
-    settings: FineTuning
-
-
-def training_stages(dataset: Dataset, mode: str, settings: FineTuning, *, arm_epochs: int,
-                    cohort_epochs: int, cohort_lr: float, batch_size: int, collate, seed: int) -> list[Stage]:
-    """Use identical screened pairs in a single shuffled pool or two disjoint stages."""
-    if mode == "combined":
-        plan = [("Combined", settings)]
-    elif mode == "sequential":
-        plan = [
-            ("Arm C", replace(settings, epochs=arm_epochs)),
-            ("CohortX", replace(settings, epochs=cohort_epochs, learning_rate=cohort_lr)),
-        ]
-    else:
-        raise ValueError("Choose combined or sequential training.")
-
-    stages = []
-    for name, config in plan:
-        pairs = [dataset.train_pairs[e.pmcid] for e in dataset.train
-                 if mode == "combined" or e.dataset == name]
-        if not pairs or config.epochs < 1 or config.learning_rate <= 0:
-            raise ValueError(f"Check training pairs, epochs and learning rate for {name}.")
-        loader = DataLoader(pairs, batch_size=batch_size, collate_fn=collate, shuffle=True,
-                            generator=torch.Generator().manual_seed(seed))
-        stages.append(Stage(name, loader, config))
-    return stages
-
-
-def fit_supervised(model, tokenizer, stages: list[Stage], val: DataLoader, output: Path) -> pd.DataFrame:
-    """Transfer the best Arm C weights and retain only the final inference checkpoint."""
-    output.parent.mkdir(parents=True, exist_ok=True)
-    history = []
-    with TemporaryDirectory(dir=output.parent) as temp:
-        for index, stage in enumerate(stages):
-            final = index == len(stages) - 1
-            path = output if final else Path(temp) / "arm_c"
-            losses = stage.settings.fit_model(model, tokenizer, stage.loader, val, path, stage=stage.name)
-            history.append(losses.assign(stage=stage.name))
-            if not final:
-                # Load on CPU so the transition never needs two models on the GPU.
-                best = BartForConditionalGeneration.from_pretrained(path, local_files_only=True)
-                model.load_state_dict(best.state_dict())
-                del best
-    result = pd.concat(history, ignore_index=True)
-    result.index = pd.RangeIndex(1, len(result) + 1, name="epoch")
-    return result
+        table = pd.DataFrame(history).set_index("epoch")
+        if evaluate is not None:
+            table["selected"] = table.index == best_epoch
+        return table
