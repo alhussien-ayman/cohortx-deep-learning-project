@@ -1,6 +1,6 @@
 # CohortX demo website
 
-A Gradio page for the workflow: upload NXML → parse → Arch A → Arch B → compare.
+A Gradio page for the workflow: upload NXML (parsed automatically) or pick an example → run Arch A, Arch B or both → compare.
 It calls the code in `shared/`, `arch_a/` and `arch_b/`; it does not copy or change it.
 
 ## Run
@@ -42,7 +42,7 @@ to compute training-corpus statistics. Only passages from the uploaded article a
 ranked and sent to the model. The first run may download the MedCPT encoders and,
 for BioBART, the original BART tokenizer used to pack passages.
 
-Upload an NXML file, parse it and run Arch A. Review the inclusion and exclusion
+Upload an NXML file and run Arch A. Review the inclusion and exclusion
 lists alongside the retrieved passages. These passages provide context for checking
 the generated criteria. They do not establish that every criterion is supported.
 The JSON download includes the generated text and retrieved passages.

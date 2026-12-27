@@ -5,6 +5,7 @@ Parsing uses shared/, Architecture A uses arch_a/, Architecture B runs arch_b/in
 from __future__ import annotations
 
 import gc
+import importlib.util
 import json
 import os
 import subprocess
@@ -31,6 +32,46 @@ ARCH_B_ADAPTER = Path(os.environ.get("COHORTX_ARCH_B_ADAPTER",
 ARCH_B_PYTHON = os.environ.get("COHORTX_ARCH_B_PYTHON", sys.executable)
 ARCH_B_TIMEOUT = int(os.environ.get("COHORTX_ARCH_B_TIMEOUT", "1800"))
 SAVED_PREDICTIONS = REPO / "arch_b" / "outputs" / "prediciton_416.jsonl"  # file name as in the repo
+
+
+# --------------------------------------------------------------------------- #
+# What is available on this computer (for the page only)
+# --------------------------------------------------------------------------- #
+ARTICLES = REPO / "data" / "PMC_NXML_Archives"
+VOTERS = ("scifive_epoch6", "scifive_epoch10", "flan_t5_epoch6", "flan_t5_epoch10")
+
+
+def arch_b_installed() -> bool:
+    return ARCH_B_ADAPTER.is_dir()
+
+
+def installed_parts() -> list[tuple[str, str, bool]]:
+    """(part, what will happen, ready). Checks files only, no model is loaded."""
+    exported = (ARCH_A_MODELS / "official").is_dir()
+    study = exported or (ARCH_A_MODELS / "study_type").is_dir()
+    age = exported or (ARCH_A_MODELS / "age").is_dir()
+    conditions = all((ARCH_A_MODELS / "conditions" / v / "config.json").is_file() for v in VOTERS)
+    eligibility = ARCH_A_MODELS / "eligibility"
+    run = (eligibility / "settings.json").is_file() or any(eligibility.glob("*/settings.json"))
+    if run and importlib.util.find_spec("spacy") is None:
+        criteria = ("Eligibility, Arch A", "Needs spacy", False)
+    else:
+        criteria = ("Eligibility, Arch A", "Ready" if run else "No model files", run)
+    return [
+        ("Conditions, Arch A", "Ready" if conditions else "No model files", conditions),
+        ("Sex, Arch A", "Ready", True),
+        ("Study type, Arch A", "Ready" if study and age else "No model files", study and age),
+        ("Ages, Arch A", "Ready" if study and age else "Rules only", study and age),
+        criteria,
+        ("Arch B", "Ready" if arch_b_installed() else "Saved results only", arch_b_installed()),
+    ]
+
+
+def example_articles() -> dict[str, Path]:
+    """Label -> NXML file, for three fold 0 articles. Only articles on this computer are listed."""
+    examples = {"Cough": "12688615", "Lung cancer": "12000946", "Endometriosis": "12469443"}
+    paths = {f"{name} (PMC{pmcid})": ARTICLES / f"PMC{pmcid}.nxml" for name, pmcid in examples.items()}
+    return {name: path for name, path in paths.items() if path.is_file()}
 
 
 # --------------------------------------------------------------------------- #
